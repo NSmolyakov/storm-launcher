@@ -1,107 +1,107 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import Titlebar from './components/shell/Titlebar.vue'
+import Sidebar from './components/shell/Sidebar.vue'
+
+// Глобальный фоновый арт (для деталок игр или кастомных тем)
+const currentBackground = ref<string | null>(null)
+</script>
+
 <template>
-  <main class="container">
-    <h1>Storm Launcher</h1>
-    <img src="/storm-logo.svg" class="logo tauri" alt="Storm logo" />
-    <p>First step to create a Launcher</p>
-  </main>
+  <div class="app-layout">
+    <!-- Слой 1: Глобальный размытый арт на заднем фоне -->
+    <div v-if="currentBackground" class="global-hero-backdrop">
+      <div
+          class="backdrop-image"
+          :style="{ backgroundImage: `url(${currentBackground})` }"
+      ></div>
+      <div class="backdrop-gradient"></div>
+    </div>
+
+    <!-- Слой 2: Верхняя панель (Titlebar-островок) -->
+    <Titlebar />
+
+    <!-- Слой 3: Основной каркас (Сайдбар + Контент) -->
+    <div class="app-body">
+      <!-- Сайдбар фиксированной ширины -->
+      <Sidebar />
+
+      <!-- Контентная зона (Библиотека, Загрузки и т.д.) -->
+      <main class="main-content">
+        <router-view />
+      </main>
+    </div>
+
+    <!-- Слой 4: Контейнер для снакбаров (Snackbar host в правом нижнем углу) -->
+    <div id="snackbar-container" class="snackbar-container"></div>
+  </div>
 </template>
 
 <style scoped>
-</style>
-
-<style>
-:root {
-  font-family: Ubuntu, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #162033;
-  background-color: #162033;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
+.app-layout {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  text-align: center;
-  background-color: #162033;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background-color: var(--color-frame-default);
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
+/* Глобальный фоновый слой с размытием арта */
+.global-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
 }
 
-
-
-h1 {
-  text-align: center;
+.backdrop-image {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(48px) saturate(1.2);
+  transform: scale(1.1);
+  opacity: 0.35;
 }
 
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+.backdrop-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      to bottom,
+      rgba(13, 15, 18, 0.4) 0%,
+      var(--color-frame-default) 100%
+  );
 }
 
-button {
-  cursor: pointer;
+/* Основной слой под Titlebar */
+.app-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  overflow: hidden;
 }
 
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
+/* Контентная область на всю оставшуюся ширину */
+.main-content {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
 }
 
-#greet-input {
-  margin-right: 5px;
+/* Контейнер для всплывающих Snackbar */
+.snackbar-container {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column-reverse; /* Новые снакбары будут появляться снизу */
+  gap: 10px;
+  z-index: 100;
+  pointer-events: none;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
-
 </style>
