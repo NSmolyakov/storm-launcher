@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import BaseButton from '../ui/BaseButton.vue'
 
-// Временный mock счетчиков (в будущем подтянем из Store / Pinia)
 const totalGames = ref(22)
 const activeDownloads = ref(1)
 
-const isAddGameModalOpen = ref(false)
-
 const openAddGameModal = () => {
-  // Вызов модалки добавления игры
-  isAddGameModalOpen.value = true
+  console.log('Открытие модалки добавления игры')
 }
 </script>
 
@@ -18,13 +15,7 @@ const openAddGameModal = () => {
     <!-- Блок 1: Логотип и Название -->
     <div class="sidebar-header">
       <div class="logo-box">
-        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <div class="brand-info">
-        <span class="brand-title">Storm</span>
-        <span class="brand-subtitle">Launcher</span>
+        <img class="logo-icon" src="../../../src/assets/logos/Storm%20Launcher%20Extended.svg" />
       </div>
     </div>
 
@@ -65,14 +56,26 @@ const openAddGameModal = () => {
       </router-link>
     </nav>
 
-    <!-- Блок 3: Нижний футер (Кнопка + Версия) -->
+    <!-- Блок 3: Нижний футер (Кнопки и Версия) -->
     <div class="sidebar-footer">
-      <button class="add-game-btn" @click="openAddGameModal">
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-          <path d="M7 1V13M1 7H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <span>Добавить игру</span>
-      </button>
+      <!-- Активная кнопка с иконкой Plus -->
+      <BaseButton
+          variant="primary"
+          size="lg"
+          icon-name="Plus"
+          @click="openAddGameModal"
+      >
+        Добавить игру
+      </BaseButton>
+
+      <!-- Демонстрационная задизейбленная кнопка -->
+      <BaseButton
+          variant="primary"
+          size="lg"
+          disabled
+      >
+        Недоступно
+      </BaseButton>
 
       <div class="app-version">
         Версия: 0.0.1 (закрытая альфа)
@@ -83,7 +86,7 @@ const openAddGameModal = () => {
 
 <style scoped>
 .sidebar {
-  width: 240px;
+  width: 300px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -105,17 +108,9 @@ const openAddGameModal = () => {
 }
 
 .logo-box {
-  width: 36px;
-  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-default);
-}
-
-.logo-icon {
-  width: 28px;
-  height: 28px;
 }
 
 .brand-info {
@@ -128,7 +123,7 @@ const openAddGameModal = () => {
   font-size: 18px;
   font-weight: 700;
   color: var(--color-text-default);
-  letter-spacing: 0.5px;
+  letter-spacing: .5px;
 }
 
 .brand-subtitle {
@@ -153,8 +148,8 @@ const openAddGameModal = () => {
   border-radius: 8px;
   color: var(--color-text-secondary);
   text-decoration: none;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 400;
   transition: all 0.15s ease;
 }
 
@@ -180,10 +175,6 @@ const openAddGameModal = () => {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
-.nav-item.active .nav-icon {
-  color: var(--color-text-primary);
-}
-
 /* Бейджи */
 .badge {
   font-size: 11px;
@@ -193,12 +184,12 @@ const openAddGameModal = () => {
 }
 
 .secondary-badge {
-  background-color: var(--color-shape-secondary);
+  background-color:  rgba(255, 255, 255, 0.12);
   color: var(--color-text-secondary);
 }
 
 .active-badge {
-  background-color: var(--color-frame-accent);
+  background-color: rgba(255, 255, 255, 0.12);
   color: var(--color-text-inverse);
 }
 
@@ -206,40 +197,15 @@ const openAddGameModal = () => {
 .sidebar-footer {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   padding-top: 16px;
 }
 
-.add-game-btn {
-  width: 100%;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background-color: var(--color-frame-accent);
-  color: var(--color-text-inverse);
-  border: none;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
-}
-
-.add-game-btn:hover {
-  background-color: var(--color-frame-accent-hover);
-}
-
-.add-game-btn:active {
-  transform: scale(0.98);
-}
-
 .app-version {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--color-text-secondary);
-  opacity: 0.6;
   padding-left: 4px;
+  margin-top: 4px;
+  text-align: center;
 }
 </style>

@@ -1,0 +1,154 @@
+<script setup lang="ts">
+withDefaults(
+    defineProps<{
+      variant?: 'primary' | 'ghost'
+      size?: 'sm' | 'md' | 'lg'
+      disabled?: boolean
+      loading?: boolean
+      iconName?: string
+    }>(),
+    {
+      variant: 'primary',
+      size: 'md',
+      disabled: false,
+      loading: false,
+      iconName: undefined
+    }
+)
+
+defineEmits<{
+  (e: 'click', event: MouseEvent): void
+}>()
+
+const getIconUrl = (name: string) => {
+  return new URL(`../../assets/icons/neutrals/${name}-Neutral.svg`, import.meta.url).href
+}
+</script>
+
+<template>
+  <button
+      class="base-button"
+      :class="[
+      `variant-${variant}`,
+      `size-${size}`,
+      { 'is-loading': loading, 'is-disabled': disabled }
+    ]"
+      :disabled="disabled || loading"
+      @click="(e) => $emit('click', e)"
+  >
+    <span v-if="iconName && !loading" class="btn-icon">
+      <img :src="getIconUrl(iconName)" alt="" />
+    </span>
+
+    <span v-if="loading" class="btn-spinner"></span>
+
+    <span class="btn-text">
+      <slot>Button</slot>
+    </span>
+  </button>
+</template>
+
+<style scoped>
+.base-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-weight: 400;
+  border-radius: var(--radius-accent);
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+  position: relative;
+  text-decoration: none;
+}
+
+/* Размеры */
+.size-sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.size-md {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+.size-lg {
+  height: 52px;
+  padding: 0 20px;
+  font-size: 20px;
+}
+
+/* Primary Вариант */
+.variant-primary:not(:disabled):not(.is-disabled) {
+  background-color: var(--color-surface-accent);
+  color: var(--color-text-inverse);
+}
+
+.variant-primary:not(:disabled):not(.is-disabled):hover {
+  background-color: var(--color-surface-accent-hover);
+}
+
+.variant-primary:not(:disabled):not(.is-disabled):active {
+  transform: scale(0.96);
+}
+
+/* Ghost Вариант */
+.variant-ghost:not(:disabled):not(.is-disabled) {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.variant-ghost:not(:disabled):not(.is-disabled):hover {
+  background-color: var(--color-surface-soft);
+  color: var(--color-text-default);
+}
+
+.variant-ghost:not(:disabled):not(.is-disabled):active {
+  transform: scale(0.98);
+}
+
+/* Disabled Состояние */
+.base-button:disabled,
+.base-button.is-disabled {
+  cursor: not-allowed;
+  transform: none !important;
+  pointer-events: none;
+}
+
+.variant-primary.is-disabled,
+.variant-primary:disabled {
+  background-color: var(--color-surface-disabled);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.variant-primary.is-disabled .btn-icon img,
+.variant-primary:disabled .btn-icon img {
+  opacity: 0.6;
+}
+
+.variant-ghost.is-disabled,
+.variant-ghost:disabled {
+  opacity: 0.4;
+}
+
+/* Иконка */
+.btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.btn-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+</style>

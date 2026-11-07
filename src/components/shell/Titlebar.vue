@@ -46,7 +46,6 @@ const close = async () => {
   <header class="titlebar" data-tauri-drag-region>
     <!-- Брендинг / Заголовок приложения -->
     <div class="titlebar-brand" data-tauri-drag-region>
-      <div class="logo-icon" data-tauri-drag-region>⚡</div>
       <span class="app-name" data-tauri-drag-region>Storm Launcher</span>
     </div>
 
@@ -113,10 +112,6 @@ const close = async () => {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-secondary);
-}
-
-.logo-icon {
-  font-size: 14px;
 }
 
 .app-name {

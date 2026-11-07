@@ -1,107 +1,64 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import Titlebar from './components/shell/Titlebar.vue'
 import Sidebar from './components/shell/Sidebar.vue'
-
-// Глобальный фоновый арт (для деталок игр или кастомных тем)
-const currentBackground = ref<string | null>(null)
 </script>
 
 <template>
-  <div class="app-layout">
-    <!-- Слой 1: Глобальный размытый арт на заднем фоне -->
-    <div v-if="currentBackground" class="global-hero-backdrop">
-      <div
-          class="backdrop-image"
-          :style="{ backgroundImage: `url(${currentBackground})` }"
-      ></div>
-      <div class="backdrop-gradient"></div>
-    </div>
-
-    <!-- Слой 2: Верхняя панель (Titlebar-островок) -->
+  <div id="app">
+    <!-- Кастомный верхний бар для управления окном -->
     <Titlebar />
 
-    <!-- Слой 3: Основной каркас (Сайдбар + Контент) -->
+    <!-- Основное рабочее пространство приложения -->
     <div class="app-body">
-      <!-- Сайдбар фиксированной ширины -->
       <Sidebar />
 
-      <!-- Контентная зона (Библиотека, Загрузки и т.д.) -->
       <main class="main-content">
         <router-view />
       </main>
     </div>
 
-    <!-- Слой 4: Контейнер для снакбаров (Snackbar host в правом нижнем углу) -->
-    <div id="snackbar-container" class="snackbar-container"></div>
+    <!-- Контейнер для всплывающих уведомлений (снакбаров) на слое 100 -->
+    <div id="snackbar-container"></div>
   </div>
 </template>
 
 <style scoped>
-.app-layout {
-  position: relative;
+/* Только локальная структура самого корневого контейнера */
+#app {
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--color-surface-default);
+  color: var(--color-text-default);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-  background-color: var(--color-frame-default);
 }
 
-/* Глобальный фоновый слой с размытием арта */
-.global-hero-backdrop {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.backdrop-image {
-  width: 100%;
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(48px) saturate(1.2);
-  transform: scale(1.1);
-  opacity: 0.35;
-}
-
-.backdrop-gradient {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-      to bottom,
-      rgba(13, 15, 18, 0.4) 0%,
-      var(--color-frame-default) 100%
-  );
-}
-
-/* Основной слой под Titlebar */
 .app-body {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex: 1;
+  height: calc(100vh - var(--titlebar-height));
+  position: relative;
   overflow: hidden;
 }
 
-/* Контентная область на всю оставшуюся ширину */
 .main-content {
   flex: 1;
-  overflow-y: auto;
+  height: 100%;
+  overflow: hidden;
   position: relative;
+  background-color: var(--color-surface-default);
 }
 
-/* Контейнер для всплывающих Snackbar */
-.snackbar-container {
+/* Контейнер снакбаров (фиксированный слой выше потока) */
+#snackbar-container {
   position: absolute;
-  bottom: 20px;
-  right: 20px;
-  display: flex;
-  flex-direction: column-reverse; /* Новые снакбары будут появляться снизу */
-  gap: 10px;
+  bottom: 24px;
+  right: 24px;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   pointer-events: none;
 }
 </style>

@@ -18,23 +18,23 @@
     --color-text-secondary: #8F8F8F; /* Второстепенный серый (счетчики, мета) */
     --color-text-inverse: #FFFFFF;   /* Чистый белый для синих кнопок */
 
-    /* --- 2. Frame & Background Colors --- */
-    --color-frame-default: #162033;  /* Фон панелей, модалок и карточек */
-    --color-frame-soft: rgba(0, 0, 0, 0.25);   /* Мягкие подложки */
-    --color-frame-strong: rgba(0, 0, 0, 0.75); /* Градиенты поверх hero-артов */
-    --color-frame-accent: #4A93FD;  /* Фирменный синий (кнопки, активные элементы) */
-    --color-frame-accent-hover: #3b7ee6; /* Ховер для акцентных кнопок */
+    /* --- 2. Surface Colors --- */
+    --color-surface-default: #162033;  /* Фон панелей, модалок и карточек */
+    --color-surface-soft: rgba(0, 0, 0, 0.25);   /* Мягкие подложки */
+    --color-surface-strong: rgba(0, 0, 0, 0.75); /* Градиенты поверх hero-артов */
+    --color-surface-accent: #4A93FD;  /* Фирменный синий (кнопки, активные элементы) */
+    --color-surface-accent-hover: #3b7ee6; /* Ховер для акцентных кнопок */
+    --color-surface-disabled: #8995AD;
 
     /* --- 3. Stroke & Border Colors --- */
-    --color-stroke-default: #E6D9C8;   /* Основные тонкие границы */
-    --color-stroke-primary: #E0BA89;   /* Акцентные контуры */
-    --color-stroke-secondary: #7C7979; /* Нейтральные разделители и пунктиры */
-    --color-stroke-inverse: #FFFFFF;   /* Границы при наведении */
+    --color-border-default: #E6D9C8;   /* Основные тонкие границы */
+    --color-border-primary: #E0BA89;   /* Акцентные контуры */
+    --color-border-secondary: #7C7979; /* Нейтральные разделители и пунктиры */
+    --color-border-inverse: #FFFFFF;   /* Границы при наведении */
 
-    /* --- 4. Shape & Badge Fill Colors --- */
-    --color-shape-default: rgba(230, 217, 200, 0.15); /* Прозрачные плашки */
-    --color-shape-primary: rgba(224, 186, 137, 0.25); /* Подсветка выбора */
-    --color-shape-secondary: rgba(124, 121, 121, 0.15);/* Серо-бежевые теги */
+    /* Corner Radiuses */
+    --radius-default: 8px;
+    --radius-accent: 0px;
 
     /* --- Layout & Glassmorphism Metrics --- */
     --titlebar-height: 36px;
@@ -52,7 +52,7 @@
 
 body {
     font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
-    background-color: var( --color-frame-default);
+    background-color: var( --color-surface-default);
     color: var(--color-text-default);
     overflow: hidden;
     user-select: none;

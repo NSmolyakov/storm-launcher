@@ -24,6 +24,10 @@
     }
   },
   "bundle": {
+    "shortDescription": "Storm Launcher — это приложение для запуска Windows приложений на Linux",
+    "longDescription": "Storm Launcher находится на стадии закрытой альфы\n и на данный момент не пригоден для использования\n в реальных задачах",
+    "category": "Game",
+    "publisher": "Nikolai Smolyakov",
     "active": true,
     "targets": "all",
     "icon": [
