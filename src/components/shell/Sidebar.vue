@@ -16,7 +16,9 @@ const openAddGameModal = () => {
     <!-- Блок 1: Логотип и Название -->
     <div class="sidebar-header">
       <div class="logo-box">
+        <router-link to="/">
         <img class="logo-icon" src="../../assets/logos/storm-launcher-extended.svg" alt="Storm Launcher" />
+        </router-link>
       </div>
     </div>
 
