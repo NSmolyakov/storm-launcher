@@ -4,7 +4,7 @@ import BaseButton from '../ui/BaseButton.vue'
 import NavItem from "./NavItem.vue";
 
 const totalGames = ref(22)
-const activeDownloads = ref(1)
+//const activeDownloads = ref(1)
 
 const openAddGameModal = () => {
   console.log('Открытие модалки добавления игры')
@@ -32,8 +32,6 @@ const openAddGameModal = () => {
           to="/downloads"
           label="Загрузки"
           icon-name="Download"
-          :badge-count="activeDownloads"
-          badge-variant="accent"
       />
       <NavItem
           to="/settings"
@@ -66,7 +64,7 @@ const openAddGameModal = () => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: rgba(13, 15, 18, 0.4);
+  background-color: var(--color-surface-medium);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid rgba(255, 255, 255, 0.05);

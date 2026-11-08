@@ -46,13 +46,6 @@ const searchQuery = ref('')
             >
               Избранное
             </button>
-            <button
-                class="tab-btn"
-                :class="{ active: activeTab === 'installed' }"
-                @click="activeTab = 'installed'"
-            >
-              Установлено
-            </button>
           </div>
 
           <!-- Кнопки действий (Фильтры, Сортировка, Персонализация) -->
@@ -149,24 +142,24 @@ const searchQuery = ref('')
   background-color: var(--color-surface-soft);
   border-radius: var(--radius-default);
   padding: 0 12px;
-  height: 36px;
-  width: 280px;
+  height: 48px;
+  width: 100%;
   box-sizing: border-box;
 }
 
 .search-icon {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   color: var(--color-text-secondary);
   flex-shrink: 0;
-  margin-right: 8px;
+  margin-right: 12px;
 }
 
 .search-input {
   background: transparent;
   border: none;
   color: var(--color-text-default);
-  font-size: 13px;
+  font-size: var(--font-size-body-medium);
   outline: none;
   width: 100%;
 }
@@ -178,8 +171,8 @@ const searchQuery = ref('')
 /* Стили табов */
 .tabs {
   display: flex;
+  height: 48px;
   align-items: center;
-  gap: 4px;
   background-color: var(--color-surface-soft);
   padding: 3px;
   border-radius: var(--radius-default);
@@ -187,13 +180,15 @@ const searchQuery = ref('')
 
 .tab-btn {
   background: transparent;
+  height: 40px;
   border: none;
   color: var(--color-text-secondary);
-  padding: 6px 12px;
-  font-size: 13px;
+  padding: 8px 12px;
+  font-size: var(--font-size-body-medium);
   border-radius: calc(var(--radius-default) - 2px);
   cursor: pointer;
   transition: all 0.15s ease;
+
 }
 
 .tab-btn:hover {
@@ -203,7 +198,7 @@ const searchQuery = ref('')
 .tab-btn.active {
   background-color: var(--color-surface-medium);
   color: var(--color-text-default);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* Кнопки действий справа от табов */
@@ -211,6 +206,10 @@ const searchQuery = ref('')
   display: flex;
   align-items: center;
   gap: 8px;
+  background-color: var(--color-surface-soft);
+  padding: 8px 4px;
+  height: 48px;
+  border-radius: var(--radius-default);
 }
 
 .action-btn {
@@ -218,14 +217,13 @@ const searchQuery = ref('')
   align-items: center;
   gap: 6px;
   background: transparent;
-  border: 1px solid var(--color-border-secondary, rgba(255, 255, 255, 0.08));
-  color: var(--color-text-secondary);
+  color: var(--color-text-default);
   padding: 0 12px;
   height: 36px;
-  border-radius: var(--radius-default);
-  font-size: 13px;
+  font-size: var(--font-size-body-medium);
   cursor: pointer;
   transition: all 0.15s ease;
+  border: none;
 }
 
 .action-btn:hover {
@@ -234,7 +232,7 @@ const searchQuery = ref('')
 }
 
 .btn-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 </style>

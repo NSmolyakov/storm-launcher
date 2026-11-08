@@ -8,7 +8,6 @@ import WindowControls from './WindowControls.vue'
     <div class="head-content" data-tauri-drag-region>
       <slot />
     </div>
-
     <!-- Правая часть: Системные контролы окна -->
     <div class="head-actions">
       <WindowControls />
@@ -23,7 +22,7 @@ import WindowControls from './WindowControls.vue'
   justify-content: space-between;
   height: 96px;
   width: 100%;
-  padding: 24px; /* Внутренние отступы 24px со всех сторон */
+  padding: 24px;
   background-color: transparent;
   -webkit-app-region: drag;
   box-sizing: border-box;

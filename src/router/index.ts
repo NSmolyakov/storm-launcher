@@ -13,13 +13,13 @@ const router = createRouter({
             path: '/downloads',
             name: 'downloads',
             // Временный компонент-заглушка для загрузок
-            component: { template: '<div style="padding: 24px; color: var(--text-primary);"><h2>Загрузки</h2><p>Здесь будет очередь скачивания.</p></div>' }
+            component: { template: '<div style="padding: 24px; color: var(--color-text-primary);"><h2>Загрузки</h2><p>Здесь будет очередь скачивания.</p></div>' }
         },
         {
             path: '/settings',
             name: 'settings',
             // Временный компонент-заглушка для настроек
-            component: { template: '<div style="padding: 24px; color: var(--text-primary);"><h2>Настройки</h2><p>Глобальные параметры лаунчера.</p></div>' }
+            component: { template: '<div style="padding: 24px; color: var(--color-text-primary);"><h2>Настройки</h2><p>Глобальные параметры лаунчера.</p></div>' }
         }
     ]
 })

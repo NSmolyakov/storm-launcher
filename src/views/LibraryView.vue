@@ -63,7 +63,6 @@ const filteredGames = computed(() => {
   </div>
 </template>
 
-
 <style scoped>
 .library-view {
   padding: 0 24px 24px 24px;
@@ -120,11 +119,6 @@ const filteredGames = computed(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.search-box {
-  position: relative;
-  width: 280px;
 }
 
 .search-icon {
