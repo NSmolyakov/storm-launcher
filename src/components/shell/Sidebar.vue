@@ -53,16 +53,6 @@ const openAddGameModal = () => {
       >
         Добавить игру
       </BaseButton>
-
-      <!-- Демонстрационная задизейбленная кнопка -->
-      <BaseButton
-          variant="primary"
-          size="lg"
-          disabled
-      >
-        Недоступно
-      </BaseButton>
-
       <div class="app-version">
         Версия: 0.0.1 (закрытая альфа)
       </div>
@@ -188,7 +178,8 @@ const openAddGameModal = () => {
 }
 
 .app-version {
-  font-size: 14px;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
   color: var(--color-text-secondary);
   padding-left: 4px;
   margin-top: 4px;

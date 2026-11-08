@@ -9,11 +9,9 @@ interface Game {
   isInstalled: boolean
 }
 
-// Активная вкладка (все, избранное, установлено)
 const activeTab = ref<'all' | 'favorites' | 'installed'>('all')
 const searchQuery = ref('')
 
-// Тестовые данные (игры со скриншотов)
 const games = ref<Game[]>([
   { id: '1', title: 'Astral Nomad', cover: 'https://picsum.photos/seed/astral/300/450', isFavorite: true, isInstalled: true },
   { id: '2', title: 'Ember Crown', cover: 'https://picsum.photos/seed/ember/300/450', isFavorite: true, isInstalled: true },
@@ -29,12 +27,6 @@ const games = ref<Game[]>([
   { id: '12', title: 'Clockwork Isles', cover: 'https://picsum.photos/seed/clock/300/450', isFavorite: false, isInstalled: true }
 ])
 
-// Подсчет количества по категориям
-const totalCount = computed(() => games.value.length)
-const favoritesCount = computed(() => games.value.filter(g => g.isFavorite).length)
-const installedCount = computed(() => games.value.filter(g => g.isInstalled).length)
-
-// Фильтрация списка игр
 const filteredGames = computed(() => {
   return games.value.filter(game => {
     const matchesTab =
@@ -51,71 +43,7 @@ const filteredGames = computed(() => {
 
 <template>
   <div class="library-view">
-    <!-- Шапка библиотеки: Табы, Поиск и Кнопки управления -->
-    <div class="library-header">
-      <div class="tabs">
-        <button
-            class="tab-btn"
-            :class="{ active: activeTab === 'all' }"
-            @click="activeTab = 'all'"
-        >
-          Все <span class="count">({{ totalCount }})</span>
-        </button>
-        <button
-            class="tab-btn"
-            :class="{ active: activeTab === 'favorites' }"
-            @click="activeTab = 'favorites'"
-        >
-          Избранное <span class="count">({{ favoritesCount }})</span>
-        </button>
-        <button
-            class="tab-btn"
-            :class="{ active: activeTab === 'installed' }"
-            @click="activeTab = 'installed'"
-        >
-          Установлено <span class="count">({{ installedCount }})</span>
-        </button>
-      </div>
-
-      <div class="library-actions">
-        <!-- Поиск -->
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 20 20" fill="none">
-            <path d="M9 17A8 8 0 1 0 9 1a8 8 0 0 0 0 16zM19 19l-4.35-4.35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="Название игры, разработчик, издатель"
-              class="search-input"
-          />
-        </div>
-
-        <!-- Кнопки фильтров / сортировки -->
-        <button class="action-btn">
-          <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-            <path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          Фильтры
-        </button>
-
-        <button class="action-btn">
-          <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-            <path d="M3 5h10M3 8h7M3 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          Сортировка
-        </button>
-
-        <button class="action-btn">
-          <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-          </svg>
-          Персонализация
-        </button>
-      </div>
-    </div>
-
-    <!-- Сетка карточек игр -->
+    <!-- Здесь осталась только сетка игр, так как поиск и табы уехали наверх в HeadBar -->
     <div class="games-grid-container">
       <div v-if="filteredGames.length > 0" class="games-grid">
         <div v-for="game in filteredGames" :key="game.id" class="game-card">
@@ -135,15 +63,12 @@ const filteredGames = computed(() => {
   </div>
 </template>
 
+
 <style scoped>
 .library-view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 24px 32px;
-  gap: 24px;
-  overflow: hidden;
-  background-color: var(--color-surface-default);
+  padding: 0 24px 24px 24px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 /* Шапка */
