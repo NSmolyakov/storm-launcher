@@ -19,7 +19,7 @@ withDefaults(
 )
 
 const getIconUrl = (name: string) => {
-  return new URL(`../../assets/icons/neutrals/${name}-Neutral.svg`, import.meta.url).href
+  return new URL(`../../assets/icons/stylized/${name}-Stylized.svg`, import.meta.url).href
 }
 </script>
 
