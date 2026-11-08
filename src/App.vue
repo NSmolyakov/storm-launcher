@@ -19,9 +19,7 @@ const searchQuery = ref('')
         <div class="headbar-library-controls">
           <!-- Поиск -->
           <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 20 20" fill="none">
-              <path d="M9 17A8 8 0 1 0 9 1a8 8 0 0 0 0 16zM19 19l-4.35-4.35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <img src="@/assets/icons/stylized/Search-Stylized.svg" alt="Поиск"/>
             <input
                 v-model="searchQuery"
                 type="text"
@@ -51,21 +49,15 @@ const searchQuery = ref('')
           <!-- Кнопки действий (Фильтры, Сортировка, Персонализация) -->
           <div class="action-buttons-group">
             <button class="action-btn">
-              <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-                <path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              </svg>
+              <img src="@/assets/icons/stylized/Filters-Stylized.svg" alt="Фильтры"/>
               Фильтры
             </button>
             <button class="action-btn">
-              <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-                <path d="M3 5h10M3 8h7M3 11h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              </svg>
+              <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Сортировка"/>
               Сортировка
             </button>
             <button class="action-btn">
-              <svg class="btn-icon" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
-              </svg>
+              <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация"/>
               Персонализация
             </button>
           </div>
@@ -144,15 +136,8 @@ const searchQuery = ref('')
   padding: 0 12px;
   height: 48px;
   width: 100%;
+  gap: 12px;
   box-sizing: border-box;
-}
-
-.search-icon {
-  width: 24px;
-  height: 24px;
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
-  margin-right: 12px;
 }
 
 .search-input {
@@ -174,13 +159,12 @@ const searchQuery = ref('')
   height: 48px;
   align-items: center;
   background-color: var(--color-surface-soft);
-  padding: 3px;
   border-radius: var(--radius-default);
 }
 
 .tab-btn {
   background: transparent;
-  height: 40px;
+  height: 100%;
   border: none;
   color: var(--color-text-secondary);
   padding: 8px 12px;
@@ -188,16 +172,16 @@ const searchQuery = ref('')
   border-radius: calc(var(--radius-default) - 2px);
   cursor: pointer;
   transition: all 0.15s ease;
-
 }
 
 .tab-btn:hover {
   color: var(--color-text-default);
+  background-color: var(--color-surface-medium);
 }
 
 .tab-btn.active {
   background-color: var(--color-surface-medium);
-  color: var(--color-text-default);
+  color: var(--color-text-primary);
   font-weight: 400;
 }
 
@@ -205,9 +189,7 @@ const searchQuery = ref('')
 .action-buttons-group {
   display: flex;
   align-items: center;
-  gap: 8px;
   background-color: var(--color-surface-soft);
-  padding: 8px 4px;
   height: 48px;
   border-radius: var(--radius-default);
 }
@@ -219,7 +201,7 @@ const searchQuery = ref('')
   background: transparent;
   color: var(--color-text-default);
   padding: 0 12px;
-  height: 36px;
+  height: 100%;
   font-size: var(--font-size-body-medium);
   cursor: pointer;
   transition: all 0.15s ease;

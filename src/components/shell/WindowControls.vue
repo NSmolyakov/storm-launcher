@@ -24,29 +24,21 @@ const closeWindow = () => {
 <template>
   <div class="window-controls">
     <button class="control-btn minimize" @click="minimizeWindow" title="Свернуть">
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-        <path d="M1 5H9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-      </svg>
+      <img src="@/assets/icons/system/minimize.svg" alt="minimize" />
     </button>
     <button class="control-btn maximize" @click="toggleMaximizeWindow" title="Развернуть">
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-        <rect x="1.5" y="1.5" width="7" height="7" stroke="currentColor" stroke-width="1.2"/>
-      </svg>
+      <img src="@/assets/icons/system/maximize.svg" alt="maximize" />
     </button>
     <button class="control-btn close" @click="closeWindow" title="Закрыть">
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-        <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-      </svg>
+      <img src="@/assets/icons/system/close.svg" alt="close" />
     </button>
   </div>
 </template>
 
 <style scoped>
 .window-controls {
-  height: 48px;
   display: flex;
   align-items: center;
-  gap: 8px;
   background-color: var(--color-surface-soft);
   border-radius: var(--radius-default);
   -webkit-app-region: no-drag;
@@ -56,7 +48,7 @@ const closeWindow = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 40px;
   height: 48px;
   background: transparent;
   border: none;
@@ -66,12 +58,23 @@ const closeWindow = () => {
 }
 
 .control-btn:hover {
-  background-color: var(--color-surface-soft);
+  background-color: var(--color-surface-medium);
   color: var(--color-text-default);
+}
+.control-btn.minimize{
+  border-radius: 8px 0 0 8px;
+}
+
+.control-btn.maximize{
+  border-radius: 0;
+}
+
+.control-btn.close{
+  border-radius: 0 8px 8px 0;
 }
 
 .control-btn.close:hover {
-  background-color: rgba(239, 68, 68, 0.15);
+  background-color: rgba(239, 68, 68, 0.25);
   color: #ef4444;
 }
 </style>
