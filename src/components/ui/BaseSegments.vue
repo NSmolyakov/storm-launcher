@@ -55,7 +55,6 @@ const selectSegment = (value: string | number) => {
 .base-segments {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   background-color: var(--color-surface-soft, rgba(255, 255, 255, 0.04));
   padding: 4px;
   border-radius: var(--radius-default, 8px);
