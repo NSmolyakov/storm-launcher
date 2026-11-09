@@ -9,8 +9,7 @@ const router = createRouter({
     routes: [
         {
             path: '/',
-            name: 'library',
-            component: LibraryView
+            redirect: '/library' // При открытии приложения сразу перенаправляем на /library
         },
         {
             path: '/library',
@@ -18,8 +17,8 @@ const router = createRouter({
             component: LibraryView
         },
         {
-            path:'/library/game',
-            name:'game',
+            path: '/library/game',
+            name: 'game',
             component: GameView
         },
         {

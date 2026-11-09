@@ -17,8 +17,9 @@ import WindowControls from './WindowControls.vue'
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
-  padding: 0 20px;
+  height: 96px;
+  padding: 24px 24px 16px 24px;
+  gap: 16px;
   background-color: transparent;
   -webkit-app-region: drag;
   box-sizing: border-box;
@@ -28,7 +29,6 @@ import WindowControls from './WindowControls.vue'
 .headbar-left {
   display: flex;
   align-items: center;
-  gap: 16px;
   flex: 1;
 }
 </style>

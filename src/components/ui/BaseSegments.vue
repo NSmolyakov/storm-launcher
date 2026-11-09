@@ -72,7 +72,7 @@ const selectSegment = (value: string | number) => {
   background: transparent;
   border: none;
   border-radius: calc(var(--radius-default, 8px) - 2px);
-  color: var(--color-text-secondary);
+  color: var(--color-text-default);
   font-size: var(--font-size-body-medium);
   font-family: inherit;
   font-weight: 400;
@@ -84,11 +84,12 @@ const selectSegment = (value: string | number) => {
 
 .segment-button:hover:not(.is-active) {
   color: var(--color-text-default);
+  background-color: var(--color-surface-medium);
 }
 
 .segment-button.is-active {
-  background-color: var(--color-surface-medium);
-  color: var(--color-text-default);
+  background-color: var(--color-surface-strong);
+  color: var(--color-text-primary);
   font-weight: 500;
 }
 </style>

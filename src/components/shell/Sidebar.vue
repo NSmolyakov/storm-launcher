@@ -70,7 +70,7 @@ const openAddGameModal = () => {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 20px 16px;
+  padding: 32px 20px;
   user-select: none;
   flex-shrink: 0;
 }

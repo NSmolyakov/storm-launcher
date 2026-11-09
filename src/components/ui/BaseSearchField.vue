@@ -62,15 +62,7 @@ defineExpose({
     <!-- Кастомная иконка из твоего пака (или дефолтный SVG через слот) -->
     <div class="search-icon-wrapper">
       <slot name="icon">
-        <svg class="search-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path
-              d="M9 17A8 8 0 1 0 9 1a8 8 0 0 0 0 16zM19 19l-4.35-4.35"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-          />
-        </svg>
+        <img src="@/assets/icons/stylized/Search-Stylized.svg" alt="Поиск" />
       </slot>
     </div>
 
@@ -120,6 +112,7 @@ defineExpose({
 /* Ховер и фокус состояния */
 .base-search-field:hover:not(.is-disabled) {
   background-color: var(--color-surface-soft, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--color-border-primary);
 }
 
 .base-search-field.is-focused {
@@ -142,11 +135,6 @@ defineExpose({
 .base-search-field.is-focused .search-icon-wrapper,
 .base-search-field.is-filled .search-icon-wrapper {
   color: var(--color-text-default);
-}
-
-.search-icon {
-  width: 100%;
-  height: 100%;
 }
 
 /* Поле ввода текста */

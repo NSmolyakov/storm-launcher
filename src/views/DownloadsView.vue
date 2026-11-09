@@ -25,18 +25,19 @@ const togglePause = () => {
 <template>
   <div class="downloads-view">
     <!-- Заголовок страницы -->
-    <h1 class="page-title">Загрузки</h1>
+    <h1>Загрузки</h1>
+    <div class="section-header">
+      <button class="action-control-btn" @click="togglePause">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M5.333 4v8M10.667 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Приостановить загрузку
+      </button>
+    </div>
 
     <!-- Активная загрузка -->
     <div class="downloads-section">
-      <div class="section-header">
-        <button class="action-control-btn" @click="togglePause">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5.333 4v8M10.667 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          Приостановить загрузку
-        </button>
-      </div>
+
 
       <div class="section-label">В процессе</div>
 
@@ -71,23 +72,17 @@ const togglePause = () => {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 24px 32px;
+  padding: 16px 24px;
   overflow-y: auto;
   box-sizing: border-box;
   gap: 24px;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--color-text-default);
-  margin: 0;
 }
 
 .downloads-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top:16px;
 }
 
 .section-header {
@@ -103,8 +98,8 @@ const togglePause = () => {
   background: transparent;
   border: none;
   padding: 0;
-  color: var(--color-text-secondary);
-  font-size: 14px;
+  color: var(--color-text-default);
+  font-size: var(--font-size-body-medium);
   font-family: inherit;
   cursor: pointer;
   transition: color 0.15s ease;
@@ -115,15 +110,14 @@ const togglePause = () => {
 }
 
 .section-label {
-  font-size: 14px;
+  font-size: var(--font-size-h3);
   font-weight: 500;
-  color: var(--color-text-secondary);
+  color: var(--color-text-default);
 }
 
 .downloads-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 1556px; /* Соответствует ширине из макета */
 }
 </style>

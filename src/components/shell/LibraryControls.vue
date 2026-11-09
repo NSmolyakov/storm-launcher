@@ -1,0 +1,49 @@
+<script setup lang="ts">
+</script>
+
+<template>
+<div class="action-buttons-group">
+<button class="action-btn">
+  <img src="@/assets/icons/stylized/Filters-Stylized.svg" alt="Фильтры"/>
+  Фильтры
+</button>
+<button class="action-btn">
+  <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Сортировка"/>
+  Сортировка
+</button>
+<button class="action-btn">
+  <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация"/>
+  Персонализация
+</button>
+</div>
+</template>
+
+<style>
+.action-buttons-group {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-surface-soft);
+  height: 48px;
+  border-radius: var(--radius-default);
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--color-text-default);
+  padding: 0 12px;
+  height: 100%;
+  font-size: var(--font-size-body-medium);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: none;
+}
+
+.action-btn:hover {
+  background-color: var(--color-surface-soft);
+  color: var(--color-text-default);
+  border-radius: var(--radius-default);
+}
+</style>
