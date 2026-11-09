@@ -2,9 +2,17 @@
 import { ref } from 'vue'
 import Sidebar from '@/components/shell/Sidebar.vue'
 import HeadBar from '@/components/shell/HeadBar.vue'
+import BaseSearchField from "@/components/ui/BaseSearchField.vue";
+import BaseSegments from '@/components/ui/BaseSegments.vue'
 
-const activeTab = ref<'all' | 'favorites' | 'installed'>('all')
 const searchQuery = ref('')
+const activeTab = ref('all')
+
+// TypeScript автоматически сопоставит массив с пропсами компонента
+const tabs = [
+  { value: 'all', label: 'Все', badge: 41 },
+  { value: 'favorites', label: 'Избранное', badge: 8 },
+]
 </script>
 
 <template>
@@ -17,34 +25,17 @@ const searchQuery = ref('')
       <!-- Верхняя панель (HeadBar) с поиском, табами и системными кнопками -->
       <HeadBar>
         <div class="headbar-library-controls">
-          <!-- Поиск -->
-          <div class="search-box">
-            <img src="@/assets/icons/stylized/Search-Stylized.svg" alt="Поиск"/>
-            <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Название игры, разработчик, издатель"
-                class="search-input"
-            />
-          </div>
+          <!-- Поисковая строка теперь занимает всю доступную ширину (flex: 1) -->
+          <BaseSearchField
+              v-model="searchQuery"
+              class="flex-search"
+          />
 
           <!-- Табы (Все / Избранное / Установлено) -->
-          <div class="tabs">
-            <button
-                class="tab-btn"
-                :class="{ active: activeTab === 'all' }"
-                @click="activeTab = 'all'"
-            >
-              Все
-            </button>
-            <button
-                class="tab-btn"
-                :class="{ active: activeTab === 'favorites' }"
-                @click="activeTab = 'favorites'"
-            >
-              Избранное
-            </button>
-          </div>
+          <BaseSegments
+              v-model="activeTab"
+              :items="tabs"
+          />
 
           <!-- Кнопки действий (Фильтры, Сортировка, Персонализация) -->
           <div class="action-buttons-group">
@@ -125,6 +116,12 @@ const searchQuery = ref('')
   gap: 16px;
   width: 100%;
   height: 100%;
+}
+
+/* Поисковая строка гибко занимает доступное пространство */
+.flex-search {
+  flex: 1;
+  min-width: 200px; /* Минимальная ширина на случай сильного сужения окна */
 }
 
 /* Стили поисковой строки */
