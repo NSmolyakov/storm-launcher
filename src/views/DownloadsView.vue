@@ -38,8 +38,7 @@ const togglePause = () => {
     <!-- Активная загрузка -->
     <div class="downloads-section">
 
-
-      <div class="section-label">В процессе</div>
+      <h3 class="section-label">В процессе</h3>
 
       <div class="downloads-list">
         <DownloadCard
@@ -52,7 +51,7 @@ const togglePause = () => {
 
     <!-- Очередь загрузок -->
     <div class="downloads-section">
-      <div class="section-label">Очередь ({{ queuedDownloads.length }})</div>
+      <h3 class="section-label">Очередь ({{ queuedDownloads.length }})</h3>
 
       <div class="downloads-list">
         <DownloadCard
@@ -110,8 +109,6 @@ const togglePause = () => {
 }
 
 .section-label {
-  font-size: var(--font-size-h3);
-  font-weight: 500;
   color: var(--color-text-default);
 }
 

@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <H1>Игра</H1>
+  <h1>Игра</h1>
 </template>
 
 <style scoped>

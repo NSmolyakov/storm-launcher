@@ -7,11 +7,8 @@ import HeadBar from '@/components/shell/HeadBar.vue'
 <template>
   <div class="app-layout">
     <Sidebar />
-
     <div class="main-container">
       <HeadBar />
-
-      <!-- Страницы рендерятся здесь -->
       <router-view />
     </div>
   </div>
