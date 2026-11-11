@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import BaseInput from "@/components/ui/BaseInput.vue";
 
 const nativeLaunchEnabled = ref(true)
 </script>
@@ -14,6 +15,7 @@ const nativeLaunchEnabled = ref(true)
           v-model="nativeLaunchEnabled"
           label="Запускать нативную версию игры при наличии"
       />
+      <BaseInput model-value="gameName" label="Название игры" placeholder="Название игры" />
     </div>
   </div>
 </template>
