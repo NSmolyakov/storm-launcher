@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseInput from "@/components/ui/BaseInput.vue";
 import BaseSelect from "@/components/ui/BaseSelect.vue";
+import BaseTextArea from "@/components/ui/BaseTextArea.vue";
 
 const nativeLaunchEnabled = ref(true)
 
@@ -13,6 +14,8 @@ const platformOptions = [
 ]
 
 const selectedPlatform = ref('windows')
+
+const gameDescription = ref('')
 
 </script>
 
@@ -29,6 +32,11 @@ const selectedPlatform = ref('windows')
       <BaseSelect v-model="selectedPlatform"
                   label="Платформа исходника"
                   :options="platformOptions" />
+      <BaseTextArea
+          v-model="gameDescription"
+          label="Описание игры (необязательно)"
+          placeholder="Описание игры (необязательно)"
+      />
     </div>
   </div>
 </template>
