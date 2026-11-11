@@ -2,8 +2,18 @@
 import { ref } from 'vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseInput from "@/components/ui/BaseInput.vue";
+import BaseSelect from "@/components/ui/BaseSelect.vue";
 
 const nativeLaunchEnabled = ref(true)
+
+const platformOptions = [
+  { label: 'Windows', value: 'windows' },
+  { label: 'Linux (Native)', value: 'linux' },
+  { label: 'macOS', value: 'macos' }
+]
+
+const selectedPlatform = ref('windows')
+
 </script>
 
 <template>
@@ -16,6 +26,9 @@ const nativeLaunchEnabled = ref(true)
           label="Запускать нативную версию игры при наличии"
       />
       <BaseInput model-value="gameName" label="Название игры" placeholder="Название игры" />
+      <BaseSelect v-model="selectedPlatform"
+                  label="Платформа исходника"
+                  :options="platformOptions" />
     </div>
   </div>
 </template>
