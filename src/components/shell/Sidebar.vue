@@ -2,13 +2,12 @@
 import { ref } from 'vue'
 import BaseButton from '../ui/BaseButton.vue'
 import NavItem from "./NavItem.vue";
-
 const totalGames = ref(22)
-//const activeDownloads = ref(1)
 
-const openAddGameModal = () => {
-  console.log('Открытие модалки добавления игры')
-}
+const emit = defineEmits<{
+  (e: 'open-add-game'): void
+}>()
+
 </script>
 
 <template>
@@ -49,7 +48,7 @@ const openAddGameModal = () => {
           variant="primary"
           size="lg"
           icon-name="Plus"
-          @click="openAddGameModal"
+          @click="emit('open-add-game')"
       >
         Добавить игру
       </BaseButton>

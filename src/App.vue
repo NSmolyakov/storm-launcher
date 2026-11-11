@@ -1,16 +1,36 @@
-<!-- src/App.vue -->
 <script setup lang="ts">
+import { ref } from 'vue'
 import Sidebar from '@/components/shell/Sidebar.vue'
 import HeadBar from '@/components/shell/HeadBar.vue'
+import AddGameModal from '@/components/modals/AddGameModal.vue'
+
+// По умолчанию модалка закрыта (false)
+const isAddGameModalOpen = ref(false)
+
+const openAddGameModal = () => {
+  isAddGameModalOpen.value = true
+}
+
+const closeAddGameModal = () => {
+  isAddGameModalOpen.value = false
+}
 </script>
 
 <template>
   <div class="app-layout">
-    <Sidebar />
+    <!-- Передаем обработчик в сайдбар -->
+    <Sidebar @open-add-game="openAddGameModal" />
+
     <div class="main-container">
       <HeadBar />
       <router-view />
     </div>
+
+    <!-- Модалка висит в корне и управляется стейтом -->
+    <AddGameModal
+        :is-open="isAddGameModalOpen"
+        @close="closeAddGameModal"
+    />
   </div>
 </template>
 
