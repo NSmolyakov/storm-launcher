@@ -55,6 +55,7 @@ const emit = defineEmits<{
   backdrop-filter: blur(4px);
   padding: 24px;
   box-sizing: border-box;
+  transition: opacity 0.3s ease;
 }
 
 .modal-container {
@@ -64,19 +65,18 @@ const emit = defineEmits<{
   max-width: 720px;
   max-height: 90vh;
   background-color: var(--color-surface-default);
-  border: 1px solid var(--color-border-primary);
   border-radius: var(--radius-default, 8px);
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
   overflow: hidden;
   box-sizing: border-box;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px 32px;
-  border-bottom: 1px solid var(--color-border-default);
+  padding: 20px 32px;
   flex-shrink: 0;
 }
 
@@ -98,7 +98,7 @@ const emit = defineEmits<{
 
 .modal-body {
   flex: 1;
-  padding: 24px 32px;
+  padding: 8px 32px;
   overflow-y: auto;
   box-sizing: border-box;
   display: flex;
@@ -107,8 +107,7 @@ const emit = defineEmits<{
 }
 
 .modal-footer {
-  padding: 20px 32px;
-  border-top: 1px solid var(--color-border-default);
+  padding: 32px 32px;
   background-color: var(--color-surface-medium);
   flex-shrink: 0;
   display: flex;
@@ -117,12 +116,32 @@ const emit = defineEmits<{
 
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.3s ease;
 }
 
 .modal-fade-enter-from,
 .modal-fade-leave-to {
   opacity: 0;
-  transform: scale(0.96);
 }
+
+/* Эффектный вылет/наплыв самого окна */
+.modal-fade-enter-active .modal-container {
+  animation: modal-appear 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-fade-leave-active .modal-container {
+  animation: modal-appear 0.2s cubic-bezier(0.16, 1, 0.3, 1) reverse forwards;
+}
+
+@keyframes modal-appear {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 </style>
