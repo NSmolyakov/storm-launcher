@@ -52,16 +52,14 @@ const handleAddGame = () => {
 
     <BaseCheckbox v-model="isFavorite" label="Добавить в избранное" />
 
-    <!-- Футер -->
-    <template #footer>
-      <BaseButton
-          class="footer-btn"
-          variant="primary"
-          size="lg"
-          icon-name="Plus"
-          @click="handleAddGame"
-      >Добавить игру в библиотеку</BaseButton>
-    </template>
+    <BaseButton
+        class="footer-btn"
+        variant="primary"
+        size="lg"
+        icon-name="Plus"
+        @click="handleAddGame"
+    >Добавить игру в библиотеку</BaseButton>
+
   </BaseModal>
 </template>
 

@@ -20,9 +20,7 @@ const emit = defineEmits<{
       <div class="modal-container">
         <!-- Шапка -->
         <div class="modal-header">
-          <slot name="header">
-            <h2 class="modal-title">{{ title }}</h2>
-          </slot>
+            <h2>{{ title }}</h2>
 
           <button class="modal-close-btn" @click="emit('close')" aria-label="Закрыть">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -80,13 +78,6 @@ const emit = defineEmits<{
   padding: 24px 32px;
   border-bottom: 1px solid var(--color-border-default);
   flex-shrink: 0;
-}
-
-.modal-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--color-text-default);
-  margin: 0;
 }
 
 .modal-close-btn {
