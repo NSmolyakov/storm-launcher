@@ -17,8 +17,8 @@ const router = createRouter({
             component: LibraryView
         },
         {
-            path: '/library/game',
-            name: 'game',
+            path: '/game/:id',
+            name: 'game-detail',
             component: GameView
         },
         {

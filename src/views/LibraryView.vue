@@ -4,6 +4,9 @@ import BaseSearchField from '@/components/ui/BaseSearchField.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
 import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from "@/components/shell/LibraryControls.vue";
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const searchQuery = ref('')
 const activeTab = ref('all')
@@ -49,8 +52,8 @@ const filteredGames = computed(() => {
   })
 })
 
-const handleGameClick = (title: string) => {
-  console.log(`Открыть деталки игры: ${title}`)
+const handleGameClick = (gameId: number) => {
+  router.push({ name: 'game-detail', params: { id: gameId } })
 }
 </script>
 
@@ -70,7 +73,7 @@ const handleGameClick = (title: string) => {
           :key="game.id"
           :title="game.title"
           :coverUrl="game.cover"
-          @click="handleGameClick(game.title)"
+          @click="handleGameClick(game.id)"
       />
     </div>
     <div v-else class="empty-state">
