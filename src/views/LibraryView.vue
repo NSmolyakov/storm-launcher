@@ -5,6 +5,8 @@ import BaseSegments from '@/components/ui/BaseSegments.vue'
 import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from "@/components/shell/LibraryControls.vue";
 import { useRouter } from 'vue-router'
+import BaseDropZone from "@/components/ui/BaseDropZone.vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
 
 const router = useRouter()
 
@@ -16,31 +18,20 @@ const tabs = [
   { value: 'favorites', label: 'Избранное', badge: 1 },
 ]
 
+// Поставь здесь [] чтобы протестировать пустое состояние библиотеки
 const games = ref([
   { id: 1, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 2, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 3, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 4, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 5, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 6, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 7, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 8, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 9, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 10, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 11, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 12, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 13, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 14, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 15, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 16, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 17, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 18, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 19, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 20, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 21, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
-  { id: 22, title: 'Astral Nomad', cover: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
-  { id: 23, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
-  { id: 24, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
+  { id: 2, title: 'Cyberpunk 2077', cover: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
+  { id: 3, title: 'Hades II', cover: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
+  { id: 4, title: 'Elden Ring', cover: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
+  { id: 5, title: 'Baldur’s Gate 3', cover: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: false },
+  { id: 6, title: 'Death Stranding', cover: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
+  { id: 7, title: 'Control', cover: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: false },
+  { id: 8, title: 'Alan Wake 2', cover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
+  { id: 9, title: 'Hollow Knight: Silksong', cover: 'https://images.unsplash.com/photo-1551103782-8ab07afd45c1?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: false },
+  { id: 10, title: 'DOOM Eternal', cover: 'https://images.unsplash.com/photo-1563089145-599997674d42?w=500&auto=format&fit=crop&q=60', isFavorite: false, isInstalled: true },
+  { id: 11, title: 'God of War Ragnarök', cover: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true },
+  { id: 12, title: 'Red Dead Redemption 2', cover: 'https://images.unsplash.com/photo-1533158307587-828f0a76ef46?w=500&auto=format&fit=crop&q=60', isFavorite: true, isInstalled: true }
 ])
 
 const filteredGames = computed(() => {
@@ -54,6 +45,14 @@ const filteredGames = computed(() => {
 
 const handleGameClick = (gameId: number) => {
   router.push({ name: 'game-detail', params: { id: gameId } })
+}
+
+const handleFileDrop = (files: FileList) => {
+  console.log('Файл перетащен:', files[0]?.name)
+}
+
+const openAddGameModal = () => {
+  console.log('Открыть модалку добавления игры')
 }
 </script>
 
@@ -76,9 +75,27 @@ const handleGameClick = (gameId: number) => {
           @click="handleGameClick(game.id)"
       />
     </div>
-    <div v-else class="empty-state">
-      <p>Игры не найдены</p>
-    </div>
+
+    <BaseDropZone v-if="games.length === 0" @drop-file="handleFileDrop">
+      <div class="empty-state-content">
+
+        <div class="empty-icon">💻</div>
+        <h2>Библиотека пуста</h2>
+        <p class="empty-subtitle text-body-medium">Давай в неё что-нибудь добавим</p>
+
+        <BaseButton
+            variant="primary"
+            size="lg"
+            icon-name="Plus"
+            @click="openAddGameModal"
+        >
+          Добавить игру
+        </BaseButton>
+
+        <p class="text-caption ">Или просто перенесите файл в эту область</p>
+      </div>
+    </BaseDropZone>
+
   </div>
 </template>
 
@@ -112,11 +129,17 @@ const handleGameClick = (gameId: number) => {
   width: 100%;
 }
 
-.empty-state {
+.empty-state-content {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 200px;
-  color: var(--color-text-secondary);
+  text-align: center;
+  color: var(--color-text-default);
+  gap: 20px;
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 4px;
 }
 </style>

@@ -23,9 +23,7 @@ const emit = defineEmits<{
             <h2>{{ title }}</h2>
 
           <button class="modal-close-btn" @click="emit('close')" aria-label="Закрыть">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 4L4 12M4 4L12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <img src="@/assets/icons/stylized/Close-Stylized.svg" alt="Закрыть" />
           </button>
         </div>
 
@@ -93,7 +91,7 @@ const emit = defineEmits<{
 }
 
 .modal-close-btn:hover {
-  color: var(--color-text-default);
+  opacity: 50%;
 }
 
 .modal-body {
