@@ -61,15 +61,22 @@ const handlePlay = () => {
           </template>
 
           <template v-else>
-            <!-- Состояние подготовки / загрузки (как на втором макете) -->
+            <!-- Состояние подготовки -->
             <div class="launching-status-container">
-              <div class="status-pill">Готовим к запуску</div>
+              <BaseButton
+                  disabled:true
+                  variant:primary
+                  size:lg
+                  >Готовим к запуску</BaseButton>
               <div class="progress-block">
-                <span class="progress-percent">88%</span>
-                <span class="progress-label">Установка слоя совместимости {{ game.protonVersion }}</span>
+                <p class="progress-percent">88%</p>
+                <div class="progress-block-description">
+                  <p class="progress-label text-caption">Установка слоя совместимости </p>
+                  <p>{{ game.protonVersion }}</p></div>
+
               </div>
               <span class="progress-separator">›</span>
-              <div class="progress-block secondary">
+              <div class="progress-block no-active">
                 <span class="progress-percent">00%</span>
                 <span class="progress-label">Создание изолированной среды<br>{{ game.isolationPath }}</span>
               </div>
@@ -79,13 +86,13 @@ const handlePlay = () => {
 
         <!-- Второстепенные действия -->
         <div class="game-sub-actions">
-          <button class="text-action-btn" @click="game.isFavorite = !game.isFavorite">
-            <span class="icon">{{ game.isFavorite ? '♥' : '♡' }}</span>
+          <button class="text-action-btn" >
+           <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
             Добавить в избранное
           </button>
           <span class="separator">|</span>
           <button class="text-action-btn">
-            <span class="icon">⚙</span>
+            <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings">
             Настройки игры
           </button>
         </div>
@@ -94,7 +101,9 @@ const handlePlay = () => {
 
     <!-- Секция: Изолированная среда -->
     <section class="game-card-section">
-      <div class="section-icon-wrap">🛡️</div>
+      <div class="section-icon-wrap">
+        <img src="@/assets/icons/stylized/Isolated-Environment.svg" alt="Isolated Environment" />
+      </div>
       <div class="section-body">
         <h2>Изолированная среда</h2>
         <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
@@ -105,7 +114,7 @@ const handlePlay = () => {
 
     <!-- Секция: Дополнительные параметры запуска -->
     <section class="game-card-section">
-      <div class="section-icon-wrap">⚙️</div>
+      <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
       <div class="section-body">
         <h2>Дополнительные пареметры запуска</h2>
         <p class="section-text">{{ game.launchParams }}</p>
@@ -115,7 +124,7 @@ const handlePlay = () => {
 
     <!-- Секция: Об игре -->
     <section class="game-card-section">
-      <div class="section-icon-wrap">ℹ️</div>
+      <img src="../assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
       <div class="section-body">
         <h2>Об игре</h2>
         <div class="about-grid">
@@ -245,17 +254,13 @@ h2 {
   border-radius: var(--radius-default, 8px);
   padding: 24px;
   box-sizing: border-box;
+  align-items: start;
 }
 
 .section-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: var(--color-surface-medium);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
   flex-shrink: 0;
 }
 
@@ -268,30 +273,22 @@ h2 {
 
 .section-text {
   color: var(--color-text-secondary);
-  font-size: 14px;
   margin: 0;
-  line-height: 1.5;
 }
 
 .link-btn {
   background: transparent;
   border: none;
-  color: #3b82f6; /* Или использовать токен акцентного цвета */
+  color: var(--color-text-primary);
   cursor: pointer;
   padding: 4px 0 0 0;
-  font-size: 14px;
   text-align: left;
   width: fit-content;
 }
 
-.link-btn:hover {
-  text-decoration: underline;
-}
-
 .about-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px 24px;
+  display: flex;
+  flex-direction: column;
   margin-bottom: 8px;
 }
 
@@ -317,38 +314,34 @@ h2 {
   display: flex;
   align-items: center;
   gap: 16px;
-  background-color: var(--color-surface-medium);
-  padding: 10px 16px;
-  border-radius: var(--radius-default, 8px);
-  border: 1px solid var(--color-border-primary);
-}
-
-.status-pill {
-  color: var(--color-text-default);
-  font-weight: 600;
-  font-size: 14px;
 }
 
 .progress-block {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
 }
 
 .progress-percent {
   color: var(--color-text-default);
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: 400;
+  font-size: 38px;
+  line-height: 38px;
 }
 
-.progress-label {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.3;
+.progress-block-description{
+  display: flex;
+  flex-direction: column;
 }
 
 .progress-separator {
   color: var(--color-text-secondary);
   font-weight: 700;
 }
+
+.no-active{
+  opacity: 32%;
+}
+
 </style>
