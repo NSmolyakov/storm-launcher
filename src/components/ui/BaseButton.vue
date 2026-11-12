@@ -82,7 +82,7 @@ const getIconUrl = (name: string) => {
   height: 52px;
   padding: 0 20px;
   font-size: 20px;
-  min-width: 280px;
+  min-width: 260px;
 }
 
 /* Primary Вариант */
