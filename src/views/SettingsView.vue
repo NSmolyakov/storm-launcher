@@ -24,7 +24,7 @@ const selectTab = (tab: typeof tabs[0]) => {
 
 <template>
   <div class="settings-view">
-    <h2>Настройки</h2>
+    <h1>Настройки</h1>
     <div class="settings-container">
       <aside class="settings-sidebar">
 
@@ -54,7 +54,7 @@ const selectTab = (tab: typeof tabs[0]) => {
   flex-direction: column;
   display: flex;
   flex: 1;
-  padding: 32px;
+  padding: 16px 24px;
   box-sizing: border-box;
   overflow-y: auto;
   gap: 32px;

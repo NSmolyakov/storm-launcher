@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import logoSrc from '@/assets/logos/storm-launcher.svg'
 
-const appVersion = ref('ver. 0.0.1')
+const appVersion = ref('ver. 0.0.1-alpha')
 </script>
 
 <template>
@@ -43,7 +43,7 @@ const appVersion = ref('ver. 0.0.1')
   align-items: center;
   justify-content: center;
   height: 100%;
-  padding: 40px 0;
+  padding: 24px 0;
   color: var(--color-text-default, #ffffff);
 }
 
@@ -53,7 +53,7 @@ const appVersion = ref('ver. 0.0.1')
   align-items: center;
   text-align: center;
   max-width: 400px;
-  gap: 20px;
+  gap: 12px;
 }
 
 .logo-container {
@@ -64,7 +64,7 @@ const appVersion = ref('ver. 0.0.1')
 .app-info {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
 }
 
