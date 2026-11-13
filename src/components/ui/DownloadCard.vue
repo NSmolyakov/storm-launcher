@@ -22,8 +22,8 @@ withDefaults(defineProps<Props>(), {
 
       <!-- Текстовая информация -->
       <div class="download-info">
-        <div class="download-title">{{ title }}</div>
-        <div class="download-meta">{{ meta }}</div>
+        <h3 class="download-title">{{ title }}</h3>
+        <p class="download-meta">{{ meta }}</p>
       </div>
     </div>
 
@@ -63,8 +63,9 @@ withDefaults(defineProps<Props>(), {
 
 /* Крупный процент выполнения */
 .download-percent {
-  font-size: 32px;
-  font-weight: 500;
+  font-size: 56px;
+  line-height: 56px;
+  font-weight: 400;
   color: var(--color-text-default);
   font-variant-numeric: tabular-nums;
   min-width: 80px;
@@ -80,8 +81,6 @@ withDefaults(defineProps<Props>(), {
 }
 
 .download-title {
-  font-size: 16px;
-  font-weight: 500;
   color: var(--color-text-default);
   white-space: nowrap;
   overflow: hidden;
@@ -89,7 +88,7 @@ withDefaults(defineProps<Props>(), {
 }
 
 .download-meta {
-  font-size: 13px;
+  font-size: var(--font-size-body-small);
   color: var(--color-text-secondary);
   white-space: nowrap;
   overflow: hidden;

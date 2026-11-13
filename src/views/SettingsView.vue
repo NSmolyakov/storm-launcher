@@ -3,7 +3,6 @@ import { ref, shallowRef } from 'vue'
 import NavItem from '@/components/shell/NavItem.vue' // проверь путь до NavItem
 import LaunchParamsSettings from '@/components/settings/LaunchParamsSettings.vue'
 import CompatibilitySettings from '@/components/settings/CompatibilitySettings.vue'
-import AppearanceSettings from '@/components/settings/AppearanceSettings.vue'
 import About from '@/components/settings/About.vue'
 
 const activeTab = ref('launch-params')
@@ -11,7 +10,6 @@ const activeTab = ref('launch-params')
 const tabs = [
   { id: 'launch-params', label: 'Параметры запуска', component: LaunchParamsSettings },
   { id: 'compatibility', label: 'Слои совместимости', component: CompatibilitySettings },
-  { id: 'appearance', label: 'Внешний вид', component: AppearanceSettings },
   { id: 'about', label: 'О приложении', component: About },
 ]
 
