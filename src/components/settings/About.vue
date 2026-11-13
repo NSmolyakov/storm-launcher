@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import logoSrc from '@/assets/logos/storm-launcher.svg'
-//import githubIcon from '@/assets/icons/github.svg' // Или можно использовать SVG-иконку прямо в шаблоне
 
-// Версию можно вынести в константу или брать из package.json / Tauri
 const appVersion = ref('ver. 0.0.1')
 </script>
 
