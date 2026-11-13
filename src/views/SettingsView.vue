@@ -1,60 +1,117 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
-import BaseInput from "@/components/ui/BaseInput.vue";
-import BaseSelect from "@/components/ui/BaseSelect.vue";
-import BaseTextArea from "@/components/ui/BaseTextArea.vue";
+import { ref, shallowRef } from 'vue'
+import LaunchParamsSettings from '@/components/settings/LaunchParamsSettings.vue'
+import CompatibilitySettings from '@/components/settings/CompatibilitySettings.vue'
+import AppearanceSettings from '@/components/settings/AppearanceSettings.vue'
+import About from '@/components/settings/About.vue'
 
-const nativeLaunchEnabled = ref(true)
+const activeTab = ref('launch-params')
 
-const platformOptions = [
-  { label: 'Windows', value: 'windows' },
-  { label: 'Linux (Native)', value: 'linux' },
-  { label: 'macOS', value: 'macos' }
+const tabs = [
+  { id: 'launch-params', label: 'Параметры запуска', component: LaunchParamsSettings },
+  { id: 'compatibility', label: 'Слои совместимости', component: CompatibilitySettings },
+  { id: 'appearance', label: 'Внешний вид', component: AppearanceSettings },
+  { id: 'about', label: 'О приложении', component: About },
 ]
 
-const selectedPlatform = ref('windows')
+const currentComponent = shallowRef(LaunchParamsSettings)
 
-const gameDescription = ref('')
-
+const selectTab = (tab: typeof tabs[0]) => {
+  activeTab.value = tab.id
+  currentComponent.value = tab.component
+}
 </script>
 
 <template>
   <div class="settings-view">
-    <h1>Настройки</h1>
+    <h2>Настройки</h2>
+    <div class="settings-container">
+      <aside class="settings-sidebar">
 
-    <div class="settings-section">
-      <BaseCheckbox
-          v-model="nativeLaunchEnabled"
-          label="Запускать нативную версию игры при наличии"
-      />
-      <BaseInput model-value="gameName" label="Название игры" placeholder="Название игры" />
-      <BaseSelect v-model="selectedPlatform"
-                  label="Платформа исходника"
-                  :options="platformOptions" />
-      <BaseTextArea
-          v-model="gameDescription"
-          label="Описание игры (необязательно)"
-          placeholder="Описание игры (необязательно)"
-      />
+        <nav class="settings-nav">
+          <button
+              v-for="tab in tabs"
+              :key="tab.id"
+              class="settings-nav-item"
+              :class="{ active: activeTab === tab.id }"
+              @click="selectTab(tab)"
+          >
+            {{ tab.label }}
+          </button>
+        </nav>
+      </aside>
+
+      <main class="settings-content">
+        <component :is="currentComponent" />
+      </main>
+
     </div>
   </div>
 </template>
 
 <style scoped>
 .settings-view {
-  display: flex;
   flex-direction: column;
+  display: flex;
   flex: 1;
-  padding: 24px 32px;
-  gap: 24px;
-  overflow-y: auto;
+  padding: 32px;
   box-sizing: border-box;
+  overflow-y: auto;
+  gap: 32px;
 }
 
-.settings-section {
+.settings-container {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  gap: 48px;
+}
+
+.settings-sidebar {
+  width: 260px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.settings-sidebar h2 {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--color-text-default);
+  margin: 0 0 12px 0;
+}
+
+.settings-nav {
+  description: flex;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-nav-item {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-default, 6px);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.settings-nav-item:hover {
+  color: var(--color-text-default);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.settings-nav-item.active {
+  color: var(--color-text-default);
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 500;
+}
+
+.settings-content {
+  flex: 1;
 }
 </style>
