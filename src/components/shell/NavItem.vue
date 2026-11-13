@@ -8,13 +8,15 @@ withDefaults(
       iconName?: string
       badgeCount?: number | string
       badgeVariant?: 'default' | 'accent' | 'soft'
+      active?: boolean
     }>(),
     {
       to: '',
       label: '',
       iconName: undefined,
       badgeCount: undefined,
-      badgeVariant: 'default'
+      badgeVariant: 'default',
+      active: false
     }
 )
 
@@ -26,8 +28,9 @@ const getIconUrl = (name: string) => {
 <template>
   <component
       :is="to ? 'router-link' : 'div'"
-      :to="to"
+      :to="to || undefined"
       class="nav-item"
+      :class="{ active }"
       active-class="active"
   >
     <!-- Левая часть: Иконка + Заголовок -->
@@ -47,6 +50,7 @@ const getIconUrl = (name: string) => {
     </BaseBadge>
   </component>
 </template>
+
 
 <style scoped>
 .nav-item {

@@ -111,7 +111,6 @@ const emit = defineEmits<{
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   flex: 1;
 }
 

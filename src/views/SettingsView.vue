@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
+import NavItem from '@/components/shell/NavItem.vue' // проверь путь до NavItem
 import LaunchParamsSettings from '@/components/settings/LaunchParamsSettings.vue'
 import CompatibilitySettings from '@/components/settings/CompatibilitySettings.vue'
 import AppearanceSettings from '@/components/settings/AppearanceSettings.vue'
@@ -29,15 +30,13 @@ const selectTab = (tab: typeof tabs[0]) => {
       <aside class="settings-sidebar">
 
         <nav class="settings-nav">
-          <button
+          <NavItem
               v-for="tab in tabs"
               :key="tab.id"
-              class="settings-nav-item"
-              :class="{ active: activeTab === tab.id }"
+              :label="tab.label"
+              :active="activeTab === tab.id"
               @click="selectTab(tab)"
-          >
-            {{ tab.label }}
-          </button>
+          />
         </nav>
       </aside>
 
@@ -51,13 +50,13 @@ const selectTab = (tab: typeof tabs[0]) => {
 
 <style scoped>
 .settings-view {
-  flex-direction: column;
   display: flex;
+  flex-direction: column;
   flex: 1;
   padding: 16px 24px;
   box-sizing: border-box;
   overflow-y: auto;
-  gap: 32px;
+  gap: 24px;
 }
 
 .settings-container {
@@ -68,47 +67,18 @@ const selectTab = (tab: typeof tabs[0]) => {
 }
 
 .settings-sidebar {
-  width: 260px;
+  width: 308px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.settings-sidebar h2 {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--color-text-default);
-  margin: 0 0 12px 0;
-}
-
 .settings-nav {
-  description: flex;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.settings-nav-item {
-  background: transparent;
-  border: none;
-  text-align: left;
-  padding: 10px 12px;
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-default, 6px);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.settings-nav-item:hover {
-  color: var(--color-text-default);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.settings-nav-item.active {
-  color: var(--color-text-default);
-  background: rgba(255, 255, 255, 0.06);
-  font-weight: 500;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .settings-content {

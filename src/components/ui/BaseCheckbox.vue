@@ -115,9 +115,8 @@ const emit = defineEmits<{
 
 /* Метка */
 .checkbox-label {
-  font-family: inherit;
   font-weight: 400;
-  font-size: var(--color-text-default);
+  font-size: var(--font-size-body-medium);
   color: var(--color-text-default);
 }
 </style>
