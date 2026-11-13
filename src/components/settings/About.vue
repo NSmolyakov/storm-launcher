@@ -12,23 +12,23 @@ const appVersion = ref('ver. 0.0.1')
     <div class="about-card">
       <!-- Логотип приложения -->
       <div class="logo-container">
-        <img :src="logoSrc" alt="Storm Launcher Logo" class="app-logo" />
+        <img :src="logoSrc" alt="Storm Launcher Logo" />
       </div>
 
       <!-- Название и версия -->
       <div class="app-info">
         <h1 class="app-name">Storm Launcher</h1>
-        <span class="text-caption app-version">{{ appVersion }}</span>
+        <p class="text-caption app-version">{{ appVersion }}</p>
       </div>
 
       <!-- Описание -->
-      <p class="text-body-medium app-description">
+      <div class="app-description" />
+      <p class="text-body-medium ">
         Данная версия создана для тестирования и сбора обратной связи
       </p>
-      <p class="text-body-medium app-description">
+      <p class="text-body-medium">
         Разработчик: Nikolai Smolyakov
       </p>
-
 
       <!-- Ссылка на GitHub -->
       <a href="https://github.com" target="_blank" class="github-link">
@@ -46,6 +46,7 @@ const appVersion = ref('ver. 0.0.1')
   justify-content: center;
   height: 100%;
   padding: 40px 0;
+  color: var(--color-text-default, #ffffff);
 }
 
 .about-card {
@@ -60,15 +61,6 @@ const appVersion = ref('ver. 0.0.1')
 .logo-container {
   width: 64px;
   height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.app-logo {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
 .app-info {
@@ -78,17 +70,8 @@ const appVersion = ref('ver. 0.0.1')
   align-items: center;
 }
 
-.app-name {
-  color: var(--color-text-default, #ffffff);
-}
-
 .app-version {
-  color: var(--color-text-secondary, rgba(255, 255, 255, 0.6));
-}
-
-.app-description {
-  color: var(--color-text-default, rgba(255, 255, 255, 0.7));
-  margin: 0;
+  color: var(--color-text-secondary, #ffffff);
 }
 
 </style>
