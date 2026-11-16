@@ -28,9 +28,7 @@ const togglePause = () => {
     <h1>Загрузки</h1>
     <div class="section-header">
       <button class="action-control-btn" @click="togglePause">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M5.333 4v8M10.667 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
+       <img src="@/assets/icons/stylized/Pause-Stylized.svg" alt="Pause"/>
         Приостановить загрузку
       </button>
     </div>

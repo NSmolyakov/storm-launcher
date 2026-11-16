@@ -45,7 +45,7 @@ withDefaults(defineProps<Props>(), {
   justify-content: center;
   width: 100%;
   height: 90px;
-  padding: 0 24px;
+  padding: 0 20px;
   background-color: var(--color-surface-medium);
   border-radius: var(--radius-default, 8px);
   box-sizing: border-box;
@@ -66,6 +66,7 @@ withDefaults(defineProps<Props>(), {
   font-size: 56px;
   line-height: 56px;
   font-weight: 400;
+  letter-spacing: 1px;
   color: var(--color-text-default);
   font-variant-numeric: tabular-nums;
   min-width: 80px;

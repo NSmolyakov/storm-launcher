@@ -57,14 +57,13 @@ const getIconUrl = (name: string) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
-  padding: 0 12px;
+  padding: 12px 16px;
   border-radius: var(--radius-default);
   color: var(--color-text-secondary);
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--color-surface-soft);
 }
 
 .nav-content {
@@ -77,8 +76,8 @@ const getIconUrl = (name: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .nav-icon img {
@@ -91,15 +90,11 @@ const getIconUrl = (name: string) => {
   color: inherit;
 }
 
-/* --- Состояния (States) --- */
-
-/* Hover */
 .nav-item:hover {
-  background-color: var(--color-surface-soft);
+  background-color: var(--color-surface-medium);
   color: var(--color-text-default);
 }
 
-/* Active (подложка --color-surface-medium) */
 .nav-item.active {
   background-color: var(--color-surface-medium);
   color: var(--color-text-default);

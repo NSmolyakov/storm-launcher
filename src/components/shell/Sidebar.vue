@@ -88,83 +88,12 @@ const emit = defineEmits<{
   justify-content: center;
 }
 
-.brand-info {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-
-.brand-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--color-text-default);
-  letter-spacing: .5px;
-}
-
-.brand-subtitle {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--color-text-secondary);
-}
 
 /* Навигация */
 .sidebar-nav {
   display: flex;
   flex-direction: column;
   flex: 1;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--color-text-secondary);
-  text-decoration: none;
-  font-size: 18px;
-  font-weight: 400;
-  transition: all 0.15s ease;
-}
-
-.nav-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.nav-icon {
-  width: 18px;
-  height: 18px;
-  transition: color 0.15s ease;
-}
-
-.nav-item:hover {
-  color: var(--color-text-default);
-  background-color: var(--color-surface-soft);
-}
-
-.nav-item.active {
-  color: var(--color-text-default);
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-/* Бейджи */
-.badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 10px;
-}
-
-.secondary-badge {
-  background-color:  rgba(255, 255, 255, 0.12);
-  color: var(--color-text-secondary);
-}
-
-.active-badge {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: var(--color-text-inverse);
 }
 
 /* Футер */

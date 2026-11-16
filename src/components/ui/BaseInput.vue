@@ -58,8 +58,7 @@ defineEmits<{
 }
 
 .input-label {
-  font-size: 16px;
-  font-weight: 400;
+  font-size: var(--font-size-body-large);
   color: var(--color-text-default);
 }
 
@@ -91,7 +90,6 @@ defineEmits<{
   background: transparent;
   border: none;
   outline: none;
-  /* Строго по дизайн-системе: крупный базовый текст 18px */
   font-size: var(--font-size-body-medium, 18px);
   line-height: var(--line-height-body-medium, 24px);
   color: var(--color-text-default);
