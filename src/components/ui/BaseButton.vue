@@ -69,19 +69,19 @@ const getIconUrl = (name: string) => {
 .size-sm {
   height: 32px;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: var(--font-size-body-small);
 }
 
 .size-md {
   height: 40px;
   padding: 0 16px;
-  font-size: 16px;
+  font-size: var(--font-size-body-medium);
 }
 
 .size-lg {
   height: 52px;
   padding: 0 20px;
-  font-size: 20px;
+  font-size: var(--font-size-body-large);
   min-width: 260px;
 }
 

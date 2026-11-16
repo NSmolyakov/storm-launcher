@@ -29,16 +29,17 @@ const handlePlay = () => {
 
 <template>
   <div class="game-view">
-    <!-- Hero Banner / Шапка игры -->
+
     <div class="game-hero">
       <div class="game-poster-wrapper">
-        <!-- Заглушка постера или изображение -->
+
         <div class="game-poster-placeholder">
           <span>ASTRAL NOMAD</span>
         </div>
       </div>
 
       <div class="game-hero-content">
+        <div class="game-hero-wrap">
         <h1>{{ game.title }}</h1>
 
         <!-- Блок действий -->
@@ -54,9 +55,19 @@ const handlePlay = () => {
             </BaseButton>
 
             <div class="game-meta-stats">
-              <span>Время в игре: <strong>{{ game.playTime }}</strong></span>
+
+              <div class="stats-item">
+              <p class="text-caption stats-item-caption"> Время в игре:</p>
+                <p class="text-body-small stats-item-value">{{ game.playTime }} </p>
+              </div>
+
               <span class="separator">|</span>
-              <span>Последний запуск: <strong>{{ game.lastPlayed }}</strong></span>
+
+              <div  class="stats-item">
+                <p class="text-caption stats-item-caption"> Последний запуск:</p>
+                <p class="text-body-small stats-item-value">{{ game.lastPlayed }}</p>
+              </div>
+
             </div>
           </template>
 
@@ -72,7 +83,8 @@ const handlePlay = () => {
                 <p class="progress-percent">88%</p>
                 <div class="progress-block-description">
                   <p class="progress-label text-caption">Установка слоя совместимости </p>
-                  <p>{{ game.protonVersion }}</p></div>
+                  <p>{{ game.protonVersion }}</p>
+                </div>
 
               </div>
               <span class="progress-separator">›</span>
@@ -83,15 +95,16 @@ const handlePlay = () => {
             </div>
           </template>
         </div>
+        </div>
 
         <!-- Второстепенные действия -->
         <div class="game-sub-actions">
-          <button class="text-action-btn" >
+          <button class="text-action-btn text-body-medium" >
            <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
             Добавить в избранное
           </button>
           <span class="separator">|</span>
-          <button class="text-action-btn">
+          <button class="text-action-btn text-body-medium">
             <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings">
             Настройки игры
           </button>
@@ -105,7 +118,7 @@ const handlePlay = () => {
         <img src="@/assets/icons/stylized/Isolated-Environment.svg" alt="Isolated Environment" />
       </div>
       <div class="section-body">
-        <h2>Изолированная среда</h2>
+        <h3>Изолированная среда</h3>
         <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
         <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
         <button class="link-btn">Изменить</button>
@@ -116,7 +129,7 @@ const handlePlay = () => {
     <section class="game-card-section">
       <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
       <div class="section-body">
-        <h2>Дополнительные пареметры запуска</h2>
+        <h3>Дополнительные параметры запуска</h3>
         <p class="section-text">{{ game.launchParams }}</p>
         <button class="link-btn">Изменить</button>
       </div>
@@ -126,8 +139,8 @@ const handlePlay = () => {
     <section class="game-card-section">
       <img src="../assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
       <div class="section-body">
-        <h2>Об игре</h2>
-        <div class="about-grid">
+        <h3>Об игре</h3>
+        <div class="about-block">
           <p>Разработчик: <span>{{ game.developer }}</span></p>
           <p>Издатель: <span>{{ game.publisher }}</span></p>
           <p>Установленная версия: <span>{{ game.version }}</span></p>
@@ -143,7 +156,7 @@ const handlePlay = () => {
 .game-view {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   padding: 0 32px;
   box-sizing: border-box;
   width: 100%;
@@ -151,26 +164,11 @@ const handlePlay = () => {
   overflow-y: auto;
 }
 
-h1 {
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--color-text-default);
-  margin: 0;
-  line-height: 1.2;
-}
-
-h2 {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--color-text-default);
-  margin: 0 0 12px 0;
-}
-
-/* Hero Section */
 .game-hero {
   display: flex;
   gap: 32px;
   align-items: center;
+  padding-bottom: 8px;
 }
 
 .game-poster-wrapper {
@@ -178,11 +176,10 @@ h2 {
   height: 280px;
   flex-shrink: 0;
   border-radius: var(--radius-default, 8px);
-  background: linear-gradient(135deg, #2b1d5c 0%, #121824 100%);
+  background: linear-gradient(135deg, #6a53b6 0%, #13327e 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
   overflow: hidden;
 }
 
@@ -197,22 +194,36 @@ h2 {
 .game-hero-content {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 36px;
   flex: 1;
+}
+
+.game-hero-wrap{
+  display: flex;
+  flex-direction: column;
+  gap:20px;
 }
 
 .game-actions-row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 32px;
 }
 
 .game-meta-stats {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 32px;
+}
+
+.stats-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-item-caption{
   color: var(--color-text-secondary);
-  font-size: 14px;
 }
 
 .game-meta-stats strong {
@@ -226,24 +237,23 @@ h2 {
 .game-sub-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 24px;
 }
 
 .text-action-btn {
   background: transparent;
   border: none;
-  color: var(--color-text-secondary);
+  color: var(--color-text-default);
   cursor: pointer;
-  font-size: 14px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 0;
   transition: color 0.2s ease;
 }
 
 .text-action-btn:hover {
-  color: var(--color-text-default);
+  color: var(--color-text-primary);
 }
 
 /* Карточки-секции */
@@ -272,7 +282,7 @@ h2 {
 }
 
 .section-text {
-  color: var(--color-text-secondary);
+  color: var(--color-text-default);
   margin: 0;
 }
 
@@ -280,31 +290,30 @@ h2 {
   background: transparent;
   border: none;
   color: var(--color-text-primary);
+  font-size: var(--font-size-body-medium);
   cursor: pointer;
   padding: 4px 0 0 0;
   text-align: left;
   width: fit-content;
 }
 
-.about-grid {
+.about-block {
   display: flex;
   flex-direction: column;
-  margin-bottom: 8px;
+  gap: 12px;
 }
 
-.about-grid p {
-  color: var(--color-text-secondary);
-  font-size: 14px;
+.about-block p {
+  color: var(--color-text-default);
   margin: 0;
 }
 
-.about-grid span {
+.about-block span {
   color: var(--color-text-default);
 }
 
 .game-description-text {
-  color: var(--color-text-secondary);
-  font-size: 14px;
+  color: var(--color-text-default);
   margin: 8px 0 0 0;
   line-height: 1.6;
 }
@@ -313,14 +322,14 @@ h2 {
 .launching-status-container {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 36px;
 }
 
 .progress-block {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .progress-percent {
@@ -328,6 +337,7 @@ h2 {
   font-weight: 400;
   font-size: 38px;
   line-height: 38px;
+  letter-spacing: 1px;
 }
 
 .progress-block-description{
@@ -337,7 +347,6 @@ h2 {
 
 .progress-separator {
   color: var(--color-text-secondary);
-  font-weight: 700;
 }
 
 .no-active{
