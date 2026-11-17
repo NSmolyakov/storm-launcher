@@ -75,9 +75,9 @@ const handlePlay = () => {
             <!-- Состояние подготовки -->
             <div class="launching-status-container">
               <BaseButton
-                  disabled:true
-                  variant:primary
-                  size:lg
+                  disabled="true"
+                  variant="primary"
+                  size="lg"
                   >Готовим к запуску</BaseButton>
               <div class="progress-block">
                 <p class="progress-percent">88%</p>

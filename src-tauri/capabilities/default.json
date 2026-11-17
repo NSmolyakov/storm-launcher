@@ -14,6 +14,7 @@
     "core:window:allow-start-dragging",
     "core:tray:default",
     "core:window:default",
-    "core:menu:default"
+    "core:menu:default",
+    "core:image:allow-from-path"
   ]
 }
