@@ -53,9 +53,7 @@ async fn get_library_games() -> Result<Vec<Game>, String> {
                                         if cover_path.exists() && cover_path.is_file() {
                                             // Конвертируем локальный путь в URL, который поймет WebView (Tauri asset protocol)
                                             // Или можно передать абсолютную строку пути, если Tauri настроен
-                                            let path_str = cover_path.to_string_lossy().into_owned();
-                                            // Для Tauri v2 конвертируем путь в asset URL:
-                                            cover = Some(format!("asset://localhost{}", path_str));
+                                            cover = Some(cover_path.to_string_lossy().into_owned());
                                             break;
                                         }
                                     }

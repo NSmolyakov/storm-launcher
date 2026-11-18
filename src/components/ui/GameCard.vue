@@ -1,20 +1,33 @@
 <script setup lang="ts">
+import { convertFileSrc } from '@tauri-apps/api/core'
+import { computed } from "vue"
+
 interface Props {
   title: string
-  coverUrl: string
+  cover?: string | null
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   (e: 'click'): void
 }>()
+
+const computedCoverUrl = computed(() => {
+  if (!props.cover) return ''
+  const converted = convertFileSrc(props.cover)
+  console.log('🎮 Оригинальный путь из Rust:', props.cover)
+  console.log('✨ Сконвертированный Tauri URL:', converted)
+
+  return convertFileSrc(props.cover)
+})
+
 </script>
 
 <template>
   <div class="game-card" @click="emit('click')">
     <div class="poster-wrapper">
-      <img :src="coverUrl" :alt="title" class="poster-image" />
+      <img :src="computedCoverUrl" alt="Game Cover" />
       <div class="poster-glow"></div>
     </div>
   </div>

@@ -84,7 +84,7 @@ const openAddGameModal = () => {
           v-for="game in filteredGames"
           :key="game.id"
           :title="game.title"
-          :coverUrl="game.cover"
+          :cover="game.cover"
           @click="handleGameClick(game.id)"
       />
     </div>

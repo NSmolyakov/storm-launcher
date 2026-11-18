@@ -15,6 +15,6 @@
     "core:tray:default",
     "core:window:default",
     "core:menu:default",
-    "core:image:allow-from-path"
+    "core:image:default"
   ]
 }
