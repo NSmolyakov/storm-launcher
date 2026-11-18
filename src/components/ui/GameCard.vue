@@ -15,10 +15,6 @@ const emit = defineEmits<{
 
 const computedCoverUrl = computed(() => {
   if (!props.cover) return ''
-  const converted = convertFileSrc(props.cover)
-  console.log('🎮 Оригинальный путь из Rust:', props.cover)
-  console.log('✨ Сконвертированный Tauri URL:', converted)
-
   return convertFileSrc(props.cover)
 })
 
@@ -26,9 +22,8 @@ const computedCoverUrl = computed(() => {
 
 <template>
   <div class="game-card" @click="emit('click')">
-    <div class="poster-wrapper">
+    <div class="cover-wrapper">
       <img :src="computedCoverUrl" alt="Game Cover" />
-      <div class="poster-glow"></div>
     </div>
   </div>
 </template>
@@ -36,8 +31,6 @@ const computedCoverUrl = computed(() => {
 <style scoped>
 .game-card {
   position: relative;
-  min-width: 210px;
-  min-height: 274px;
   border-radius: var(--radius-default, 8px);
   overflow: hidden;
   cursor: pointer;
@@ -48,13 +41,13 @@ const computedCoverUrl = computed(() => {
   box-shadow 0.25s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.poster-wrapper {
+.cover-wrapper {
   position: relative;
   width: 100%;
   height: 100%;
 }
 
-.poster-image {
+.cover-wrapper img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -71,7 +64,7 @@ const computedCoverUrl = computed(() => {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: var(--radius-default, 8px);
   pointer-events: none;
 }
