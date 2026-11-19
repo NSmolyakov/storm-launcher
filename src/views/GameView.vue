@@ -1,44 +1,89 @@
-<script setup lang="ts">
-import { ref } from 'vue'
-import BaseButton from "@/components/ui/BaseButton.vue";
+<<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useGames } from '../composables/useGames'
+import BaseButton from '@/components/ui/BaseButton.vue'
+import GameCover from '@/components/ui/GameCover.vue'
 
-// Пропсы или состояние для демонстрации двух состояний (обычное / загрузка-подготовка)
+const route = useRoute()
+const router = useRouter()
+const { games, isLoading, fetchGames, getGameById } = useGames()
+
 const isLaunching = ref(false)
 
-// Пример данных игры
-const game = ref({
-  title: 'Astral Nomad',
-  playTime: '17 часов 43 минуты',
-  lastPlayed: 'Вчера',
-  isFavorite: true,
-  isolationPath: 'home/admin/StormLauncher/AstralNomad',
-  protonVersion: 'Proton Cachy OS latest',
-  launchParams: 'Отсутствуют',
-  developer: 'Astral Studio',
-  publisher: 'Astral Studio',
-  version: '0.3.4',
-  size: '12 GB',
-  description: 'Astral Nomad — это RPG с открытым миром, где вам предстоит исследовать планеты неизученной и далёкой системы.'
+const gameId = computed(() => {
+  const param = route.params.id
+  return Array.isArray(param) ? param[0] : param
+})
+
+// Ищем игру в общем состоянии по ID из URL
+const matchedGame = computed(() => getGameById(gameId.value))
+
+// Объединяем реальные данные из бэкенда с временными метаданными (пока их нет в Rust)
+const game = computed(() => {
+  const base = matchedGame.value
+
+  return {
+    id: base?.id ?? gameId.value ?? '',
+    title: base?.title ?? 'Неизвестная игра',
+    cover: base?.cover ?? null,
+    executablePath: base?.executable_path ?? '',
+    installed: base?.installed ?? true,
+
+    // Временные / дефолтные поля до расширения модели в Rust
+    playTime: '0 часов',
+    lastPlayed: 'Не запускалась',
+    isFavorite: false,
+    isolationPath: base?.executable_path || 'Не указан',
+    protonVersion: 'Proton Cachy OS latest',
+    launchParams: 'Отсутствуют',
+    developer: 'Не указан',
+    publisher: 'Не указан',
+    version: '—',
+    size: '—',
+    description: base
+        ? `Локальная игра из библиотеки (${base.executable_path}).`
+        : 'Информация об игре отсутствует.',
+  }
 })
 
 const handlePlay = () => {
   isLaunching.value = true
-  // Симуляция запуска / подготовки
+  // Здесь позже подключим реальную команду запуска через Tauri invoke
 }
+
+const goBackToLibrary = () => {
+  router.push({ name: 'library' })
+}
+
+onMounted(() => {
+  fetchGames()
+})
 </script>
 
 <template>
   <div class="game-view">
+    <div v-if="isLoading && !matchedGame" class="game-not-found">
+      <p>Загрузка данных игры...</p>
+    </div>
 
-    <div class="game-hero">
-      <div class="game-poster-wrapper">
+    <div v-else-if="!matchedGame && games.length > 0" class="game-not-found">
+      <p>Игра «{{ gameId }}» не найдена в библиотеке.</p>
+      <BaseButton variant="ghost" @click="goBackToLibrary">
+        Вернуться в библиотеку
+      </BaseButton>
+    </div>
 
-        <div class="game-poster-placeholder">
-          <span>ASTRAL NOMAD</span>
+      <div class="game-hero">
+        <div class="game-poster-wrapper">
+          <GameCover
+              :cover="game.cover"
+              :title="game.title"
+              aspect-ratio="3 / 4"
+          />
         </div>
-      </div>
 
-      <div class="game-hero-content">
+        <div class="game-hero-content">
         <div class="game-hero-wrap">
         <h1>{{ game.title }}</h1>
 
@@ -172,15 +217,8 @@ const handlePlay = () => {
 }
 
 .game-poster-wrapper {
-  width: 200px;
-  height: 280px;
+  width: 210px;
   flex-shrink: 0;
-  border-radius: var(--radius-default, 8px);
-  background: linear-gradient(135deg, #6a53b6 0%, #13327e 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
 }
 
 .game-poster-placeholder span {

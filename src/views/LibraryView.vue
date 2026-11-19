@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { ref, computed, onMounted, watchEffect } from 'vue'
+import { useRouter } from 'vue-router'
+import { useGames } from '../composables/useGames'
 import BaseSearchField from '@/components/ui/BaseSearchField.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
 import GameCard from '@/components/ui/GameCard.vue'
-import LibraryControls from "@/components/shell/LibraryControls.vue";
-import { useRouter } from 'vue-router'
-import BaseDropZone from "@/components/ui/BaseDropZone.vue";
-import BaseButton from "@/components/ui/BaseButton.vue";
+import LibraryControls from '@/components/shell/LibraryControls.vue'
+import BaseDropZone from '@/components/ui/BaseDropZone.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 
 const router = useRouter()
+const { games, gamesCount, fetchGames } = useGames()
 
 const searchQuery = ref('')
 const activeTab = ref('all')
@@ -19,45 +20,32 @@ const tabs = [
   { value: 'favorites', label: 'Избранное', badge: 0 },
 ]
 
-// Интерфейс игры, соответствующий Rust-структуре
-interface Game {
-  id: string
-  title: string
-  executable_path: string
-  cover: string | null
-  installed: boolean
-}
-
-// Реактивный список игр, подгружаемый с бэкенда
-const games = ref<Game[]>([])
-
-// Функция загрузки игр из Rust
-const fetchGames = async () => {
-  try {
-    const result = await invoke<Game[]>('get_library_games')
-    games.value = result
-    // Обновляем бейдж во вкладке «Все»
-    tabs[0].badge = result.length
-  } catch (error) {
-    console.error('Ошибка при загрузке библиотеки игр:', error)
+// Синхронизируем счётчик первой вкладки с общим состоянием библиотеки
+watchEffect(() => {
+  if (tabs[0]) {
+    tabs[0].badge = gamesCount.value
   }
-}
-
-onMounted(() => {
-  fetchGames()
 })
 
 const filteredGames = computed(() => {
   return games.value.filter(game => {
     // Если в будущем добавим поле isFavorite в Rust, фильтрация тоже заработает
     if (activeTab.value === 'favorites' && !(game as any).isFavorite) return false
-    if (searchQuery.value.trim() && !game.title.toLowerCase().includes(searchQuery.value.toLowerCase())) return false
+    if (
+        searchQuery.value.trim() &&
+        !game.title.toLowerCase().includes(searchQuery.value.toLowerCase())
+    ) {
+      return false
+    }
     return true
   })
 })
 
-const handleGameClick = (gameId: string) => {
-  router.push({ name: 'game-detail', params: { id: gameId } })
+const handleGameClick = (id: string) => {
+  router.push({
+    name: 'game-detail',
+    params: { id },
+  })
 }
 
 const handleFileDrop = (files: FileList) => {
@@ -67,6 +55,10 @@ const handleFileDrop = (files: FileList) => {
 const openAddGameModal = () => {
   console.log('Открыть модалку добавления игры')
 }
+
+onMounted(() => {
+  fetchGames()
+})
 </script>
 
 <template>
