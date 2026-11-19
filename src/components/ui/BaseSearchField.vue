@@ -59,7 +59,7 @@ defineExpose({
       'is-disabled': disabled
     }"
   >
-    <!-- Кастомная иконка из твоего пака (или дефолтный SVG через слот) -->
+
     <div class="search-icon-wrapper">
       <slot name="icon">
         <img src="@/assets/icons/stylized/Search-Stylized.svg" alt="Поиск" />
@@ -87,9 +87,7 @@ defineExpose({
         tabindex="-1"
         @click="clearInput"
     >
-      <svg class="clear-icon" viewBox="0 0 16 16" fill="none">
-        <path d="M4 12L12 4M4 4l8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>
+      <img class="clear-icon" src="@/assets/icons/stylized/Close-Stylized.svg" alt="Очистить" />
     </button>
   </div>
 </template>
@@ -101,7 +99,7 @@ defineExpose({
   gap: 12px;
   width: 100%;
   height: 48px;
-  padding: 4px 16px;
+  padding: 0 0 0 16px;
   background-color: var(--color-surface-medium);
   border-radius: var(--radius-default, 8px);
   border: 1px solid transparent;
@@ -164,11 +162,11 @@ defineExpose({
   background: transparent;
   border: none;
   padding: 0;
-  width: 18px;
-  height: 18px;
+  width: 48px;
+  height: 100%;
   color: var(--color-text-secondary);
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: 0 var(--radius-default) var(--radius-default) 0 ;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -178,8 +176,8 @@ defineExpose({
 }
 
 .clear-icon {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 /* Disabled состояние */
