@@ -8,12 +8,22 @@ import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseDropDown from '@/components/ui/BaseDropDown.vue'
+import type { DropdownOption } from '@/types/dropdown.ts'
 
 const router = useRouter()
 const { games, gamesCount, fetchGames } = useGames()
 
 const searchQuery = ref('')
 const activeTab = ref('all')
+
+const sortBy = ref('name')
+
+const sortOptions: DropdownOption[] = [
+  { label: 'По названию', value: 'name' },
+  { label: 'Недавно запущенные', value: 'recent', meta: 'Proton' },
+  { label: 'Размер', value: 'size' },
+]
 
 const tabs = [
   { value: 'all', label: 'Все', badge: 0 },
@@ -66,6 +76,16 @@ onMounted(() => {
     <div class="library-headbar-controls">
       <BaseSearchField v-model="searchQuery" class="flex-search" placeholder="Название игры, разработчик, издатель" />
       <BaseSegments v-model="activeTab" :items="tabs" />
+      <BaseDropDown
+          v-model="sortBy"
+          :options="sortOptions"
+          align="right"
+      >
+        <template #trigger>
+          <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="" class="dropdown-icon" />
+          <span>Сортировка</span>
+        </template>
+      </BaseDropDown>
       <LibraryControls />
     </div>
   </Teleport>
