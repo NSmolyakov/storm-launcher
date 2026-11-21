@@ -9,18 +9,21 @@ export interface DropdownOption {
 }
 
 interface Props {
-  options: DropdownOption[]
+  options?: DropdownOption[]
   modelValue?: string | null
   placeholder?: string
   align?: 'left' | 'right'
   disabled?: boolean
+  closeOnSelect?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  options: () => [],
   modelValue: null,
   placeholder: 'Выбрать',
   align: 'left',
   disabled: false,
+  closeOnSelect: true,
 })
 
 const emit = defineEmits<{
@@ -84,7 +87,9 @@ function selectOption(option: DropdownOption) {
   if (option.disabled) return
   emit('update:modelValue', option.value)
   emit('select', option)
-  closeMenu()
+  if (props.closeOnSelect) {
+    closeMenu()
+  }
 }
 
 function handleDocumentClick(event: MouseEvent) {
@@ -140,7 +145,6 @@ onBeforeUnmount(() => {
           {{ selectedOption ? selectedOption.label : placeholder }}
         </span>
       </slot>
-      <span class="trigger-caret" aria-hidden="true">▾</span>
     </button>
 
     <Teleport to="body">
@@ -152,23 +156,25 @@ onBeforeUnmount(() => {
             :style="menuStyle"
             role="listbox"
         >
-          <button
-              v-for="option in options"
-              :key="option.value"
-              type="button"
-              role="option"
-              class="dropdown-item"
-              :class="{
-              'is-active': option.value === modelValue,
-              'is-disabled': option.disabled,
-            }"
-              :aria-selected="option.value === modelValue"
-              :disabled="option.disabled"
-              @click="selectOption(option)"
-          >
-            <span class="item-label">{{ option.label }}</span>
-            <span v-if="option.meta" class="item-meta">{{ option.meta }}</span>
-          </button>
+          <slot name="menu" :close="closeMenu">
+            <button
+                v-for="option in options"
+                :key="option.value"
+                type="button"
+                role="option"
+                class="dropdown-item"
+                :class="{
+      'is-active': option.value === modelValue,
+      'is-disabled': option.disabled,
+    }"
+                :aria-selected="option.value === modelValue"
+                :disabled="option.disabled"
+                @click="selectOption(option)"
+            >
+              <span class="item-label">{{ option.label }}</span>
+              <span v-if="option.meta" class="item-meta">{{ option.meta }}</span>
+            </button>
+          </slot>
         </div>
       </Transition>
     </Teleport>
@@ -187,7 +193,6 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 6px 10px;
   border-radius: 6px;
-  border: 1px solid transparent;
   background: transparent;
   color: var(--color-text-default);
   font-size: 14px;
@@ -198,29 +203,16 @@ onBeforeUnmount(() => {
 
 .dropdown-trigger:hover:not(:disabled) {
   background: var(--color-surface-soft);
-  border-color: var(--color-border-secondary);
 }
 
 .base-dropdown.is-open .dropdown-trigger {
   background: var(--color-surface-medium);
-  border-color: var(--color-border-primary);
   color: var(--color-text-primary);
 }
 
 .dropdown-trigger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.trigger-caret {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  transition: transform 0.15s ease, color 0.15s ease;
-}
-
-.base-dropdown.is-open .trigger-caret {
-  transform: rotate(180deg);
-  color: var(--color-text-primary);
 }
 
 .dropdown-menu {
@@ -249,6 +241,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+  outline: none;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
