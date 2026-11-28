@@ -9,6 +9,7 @@ import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import type { DropdownOption } from '@/types/dropdown.ts'
+import BaseDrawer from '@/components/ui/BaseDrawer.vue'
 
 const router = useRouter()
 const { games, gamesCount, fetchGames } = useGames()
@@ -68,6 +69,9 @@ const openAddGameModal = () => {
 onMounted(() => {
   fetchGames()
 })
+
+const filtersDrawerOpen = ref(false)
+const personalizationDrawerOpen = ref(false)
 </script>
 
 <template>
@@ -78,6 +82,8 @@ onMounted(() => {
       <LibraryControls
           v-model:sort-by="sortBy"
           :sort-options="sortOptions"
+          @open-filters="filtersDrawerOpen = true"
+          @open-personalization="personalizationDrawerOpen = true"
       />
     </div>
   </Teleport>
@@ -113,6 +119,20 @@ onMounted(() => {
         <p class="text-caption ">Или просто перенесите файл в эту область</p>
       </div>
     </BaseDropZone>
+
+    <BaseDrawer
+        v-model:open="filtersDrawerOpen"
+        title="Фильтры и сортировка"
+    >
+      <!-- Секции группировки, сортировки и источников -->
+    </BaseDrawer>
+
+    <BaseDrawer
+        v-model:open="personalizationDrawerOpen"
+        title="Персонализация"
+    >
+      <!-- Размер карточек, метки, кнопка при наведении -->
+    </BaseDrawer>
 
   </div>
 </template>

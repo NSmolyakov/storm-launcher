@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import BaseDropDown from '@/components/ui/BaseDropDown.vue'
-import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import type { DropdownOption } from '@/types/dropdown'
 
 interface Props {
@@ -9,7 +7,7 @@ interface Props {
   pinFavoritesTop?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   sortBy: 'name',
   sortOptions: () => [],
   pinFavoritesTop: false,
@@ -18,41 +16,30 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   'update:sortBy': [value: string]
   'update:pinFavoritesTop': [value: boolean]
+  'open-filters': []
+  'open-personalization': []
 }>()
-
-
-function handlePinFavoritesChange(value: boolean) {
-  emit('update:pinFavoritesTop', value)
-}
 </script>
 
 <template>
   <div class="action-buttons-group">
-    <button type="button" class="action-btn">
+    <button
+        type="button"
+        class="action-btn"
+        @click="emit('open-filters')"
+    >
       <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Фильтры" />
       Фильтры и сортировка
     </button>
 
-    <BaseDropDown
-        align="right"
-        :close-on-select="false"
-        class="header-dropdown"
+    <button
+        type="button"
+        class="action-btn"
+        @click="emit('open-personalization')"
     >
-      <template #trigger>
-        <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация" />
-        <span>Персонализация</span>
-      </template>
-
-      <template #menu>
-        <div class="personalize-menu">
-          <BaseCheckbox
-              :model-value="props.pinFavoritesTop"
-              label="Разместить избранное сверху"
-              @update:model-value="handlePinFavoritesChange"
-          />
-        </div>
-      </template>
-    </BaseDropDown>
+      <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация" />
+      Персонализация
+    </button>
   </div>
 </template>
 
