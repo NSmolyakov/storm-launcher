@@ -1,5 +1,8 @@
 <template>
   <div class="game-card" @click="emit('click')">
+    <div class="game-source-mark">
+    <img src="@/assets/logos/Steam.svg" alt="steam" />
+    </div>
     <GameCover :cover="cover" :title="title" aspect-ratio="3 / 4" />
     <div class="poster-glow"></div>
   </div>
@@ -40,5 +43,24 @@ const emit = defineEmits<{ (e: 'click'): void }>()
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: var(--radius-default, 8px);
   pointer-events: none;
+}
+
+.game-source-mark {
+  position: absolute;
+  top:0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-strong);
+  border-radius: 0 0 0 8px;
+  z-index: 1;
+}
+
+.game-source-mark img {
+  width: 32px;
+  height: 32px;
 }
 </style>
