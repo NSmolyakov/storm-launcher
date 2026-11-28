@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
-import arrowLeftIcon from '@/assets/icons/stylized/ArrowLeft-Stylized.svg'
+import arrowRightIcon from '@/assets/icons/stylized/ArrowRight-Stylized.svg'
 
 const props = withDefaults(
     defineProps<{
@@ -69,7 +69,7 @@ onUnmounted(() => {
                 @click="close"
             >
               <img
-                  :src="arrowLeftIcon"
+                  :src="arrowRightIcon"
                   alt=""
                   aria-hidden="true"
                   class="base-drawer__chevron"
@@ -93,7 +93,7 @@ onUnmounted(() => {
   z-index: 50;
   display: flex;
   justify-content: flex-end;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--color-surface-strong);
 }
 
 .base-drawer {
@@ -129,14 +129,12 @@ onUnmounted(() => {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--text-secondary, rgba(255, 255, 255, 0.72));
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .base-drawer__close:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary, #ffffff);
 }
 
 .base-drawer__chevron {
