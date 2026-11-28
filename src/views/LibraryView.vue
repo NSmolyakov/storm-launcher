@@ -89,6 +89,7 @@ onMounted(() => {
           :key="game.id"
           :title="game.title"
           :cover="game.cover"
+          :source="game.source"
           @click="handleGameClick(game.id)"
       />
     </div>

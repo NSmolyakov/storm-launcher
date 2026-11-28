@@ -1,23 +1,47 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import GameCover from './GameCover.vue'
+import steamLogo from '@/assets/logos/Steam.svg'
+import epicLogo from '@/assets/logos/Epic.svg'
+import gogLogo from '@/assets/logos/GOG.svg'
+
+const props = defineProps<{
+  title: string
+  cover?: string | null
+  source?: string | null
+}>()
+
+const emit = defineEmits<{
+  (e: 'click'): void
+}>()
+
+const sourceMark = computed(() => {
+  const value = props.source?.toLowerCase().trim() ?? ''
+  if (!value || value === 'local') return null
+
+  if (value.includes('steam')) {
+    return { src: steamLogo, alt: 'steam' }
+  }
+  if (value.includes('epic')) {
+    return { src: epicLogo, alt: 'epic' }
+  }
+  if (value.includes('gog')) {
+    return { src: gogLogo, alt: 'gog' }
+  }
+
+  return null
+})
+</script>
+
 <template>
   <div class="game-card" @click="emit('click')">
-    <div class="game-source-mark">
-    <img src="@/assets/logos/Steam.svg" alt="steam" />
+    <div v-if="sourceMark" class="game-source-mark">
+      <img :src="sourceMark.src" :alt="sourceMark.alt" />
     </div>
     <GameCover :cover="cover" :title="title" aspect-ratio="3 / 4" />
     <div class="poster-glow"></div>
   </div>
 </template>
-
-<script setup lang="ts">
-import GameCover from './GameCover.vue'
-
-defineProps<{
-  title: string
-  cover?: string | null
-}>()
-
-const emit = defineEmits<{ (e: 'click'): void }>()
-</script>
 
 <style scoped>
 .game-card {
