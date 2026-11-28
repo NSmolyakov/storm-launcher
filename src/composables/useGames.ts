@@ -41,11 +41,11 @@ export function useGames() {
 
         inflightPromise = (async () => {
             try {
-                const [localRes, steamRes] = await Promise.allSettled([
+                const [localRes, steamRes, heroicRes] = await Promise.allSettled([
                     invoke<Game[]>('get_library_games'),
                     invoke<Game[]>('get_steam_games'),
+                    invoke<Game[]>('get_heroic_games'),
                 ])
-
                 const merged: Game[] = []
                 const seenIds = new Set<string>()
 
@@ -73,7 +73,24 @@ export function useGames() {
                     console.error('Ошибка при загрузке библиотеки Steam:', steamRes.reason)
                 }
 
-                if (merged.length === 0 && localRes.status === 'rejected' && steamRes.status === 'rejected') {
+                if (heroicRes.status === 'fulfilled') {
+                    for (const item of heroicRes.value) {
+                        const normalized = normalizeGame(item, 'heroic')
+                        if (!seenIds.has(normalized.id)) {
+                            seenIds.add(normalized.id)
+                            merged.push(normalized)
+                        }
+                    }
+                } else {
+                    console.error('Ошибка при загрузке библиотеки Heroic:', heroicRes.reason)
+                }
+
+                if (
+                    merged.length === 0 &&
+                    localRes.status === 'rejected' &&
+                    steamRes.status === 'rejected' &&
+                    heroicRes.status === 'rejected'
+                ) {
                     error.value = 'Не удалось загрузить библиотеки игр'
                 }
 

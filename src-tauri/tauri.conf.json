@@ -29,7 +29,12 @@
           "$HOME/snap/steam/common/.local/share/Steam/appcache/librarycache/**",
           "$HOME/snap/steam/common/.local/share/Steam/steamapps/**",
           "$HOME/.local/share/Steam/appcache/librarycache/**",
-          "$HOME/.local/share/Steam/steamapps/**"
+          "$HOME/.local/share/Steam/steamapps/**",
+          "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic/images-cache/**",
+          "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic/icons/**",
+          "$HOME/.config/heroic/images-cache/**",
+          "$HOME/.config/heroic/icons/**",
+          "$HOME/Games/Heroic/**"
         ]
       }
     }

@@ -6,6 +6,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     Manager,
 };
+mod heroic;
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -431,7 +432,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_compatibility_layers,
             get_library_games,
-            get_steam_games
+            get_steam_games,
+            heroic::get_heroic_games,
         ])
         .setup(|app| {
             let quit_item = MenuItem::with_id(app, "quit", "Выход из лаунчера", true, None::<&str>)?;
