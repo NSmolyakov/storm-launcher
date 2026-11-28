@@ -7,22 +7,31 @@ export interface Game {
     executable_path: string
     cover: string | null
     installed: boolean
+    source?: 'local' | 'steam' | string
+    externalId?: string
+    size?: number
+    lastPlayed?: number
 }
 
-// Состояние на уровне модуля — единый источник правды для экранов приложения
 const games = ref<Game[]>([])
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 let inflightPromise: Promise<Game[]> | null = null
 
+function normalizeGame(game: Game, fallbackSource: string): Game {
+    return {
+        ...game,
+        source: game.source ?? fallbackSource,
+        cover: game.cover ?? null,
+    }
+}
+
 export function useGames() {
     const fetchGames = async (force = false): Promise<Game[]> => {
-        // Если уже загружали и не требуется принудительное обновление — отдаём текущий список
         if (!force && games.value.length > 0) {
             return games.value
         }
 
-        // Если запрос уже идёт прямо сейчас — ждём тот же промис, не дублируя вызов в Rust
         if (inflightPromise) {
             return inflightPromise
         }
@@ -32,9 +41,44 @@ export function useGames() {
 
         inflightPromise = (async () => {
             try {
-                const result = await invoke<Game[]>('get_library_games')
-                games.value = result
-                return result
+                const [localRes, steamRes] = await Promise.allSettled([
+                    invoke<Game[]>('get_library_games'),
+                    invoke<Game[]>('get_steam_games'),
+                ])
+
+                const merged: Game[] = []
+                const seenIds = new Set<string>()
+
+                if (localRes.status === 'fulfilled') {
+                    for (const item of localRes.value) {
+                        const normalized = normalizeGame(item, 'local')
+                        if (!seenIds.has(normalized.id)) {
+                            seenIds.add(normalized.id)
+                            merged.push(normalized)
+                        }
+                    }
+                } else {
+                    console.error('Ошибка при загрузке локальной библиотеки:', localRes.reason)
+                }
+
+                if (steamRes.status === 'fulfilled') {
+                    for (const item of steamRes.value) {
+                        const normalized = normalizeGame(item, 'steam')
+                        if (!seenIds.has(normalized.id)) {
+                            seenIds.add(normalized.id)
+                            merged.push(normalized)
+                        }
+                    }
+                } else {
+                    console.error('Ошибка при загрузке библиотеки Steam:', steamRes.reason)
+                }
+
+                if (merged.length === 0 && localRes.status === 'rejected' && steamRes.status === 'rejected') {
+                    error.value = 'Не удалось загрузить библиотеки игр'
+                }
+
+                games.value = merged
+                return merged
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err)
                 error.value = message
@@ -51,7 +95,6 @@ export function useGames() {
 
     const getGameById = (id: string | undefined | null): Game | undefined => {
         if (!id) return undefined
-        // Декодируем на случай пробелов или спецсимволов в пути/ID из URL (например, "Astral%20Nomad")
         const decodedId = decodeURIComponent(id)
         return games.value.find((game) => game.id === id || game.id === decodedId)
     }

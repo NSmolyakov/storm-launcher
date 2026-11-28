@@ -20,9 +20,6 @@ const emit = defineEmits<{
   'update:pinFavoritesTop': [value: boolean]
 }>()
 
-function handleSortChange(value: string) {
-  emit('update:sortBy', value)
-}
 
 function handlePinFavoritesChange(value: boolean) {
   emit('update:pinFavoritesTop', value)
@@ -32,22 +29,9 @@ function handlePinFavoritesChange(value: boolean) {
 <template>
   <div class="action-buttons-group">
     <button type="button" class="action-btn">
-      <img src="@/assets/icons/stylized/Filters-Stylized.svg" alt="Фильтры" />
-      Фильтры
+      <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Фильтры" />
+      Фильтры и сортировка
     </button>
-
-    <BaseDropDown
-        :model-value="props.sortBy"
-        :options="props.sortOptions"
-        align="right"
-        class="header-dropdown"
-        @update:model-value="handleSortChange"
-    >
-      <template #trigger>
-        <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Сортировка" />
-        <span>Сортировка</span>
-      </template>
-    </BaseDropDown>
 
     <BaseDropDown
         align="right"

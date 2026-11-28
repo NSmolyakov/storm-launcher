@@ -1,6 +1,6 @@
 <template>
   <div class="game-cover" :style="{ aspectRatio }">
-    <img v-if="cover" :src="computedCoverUrl" :alt="title" />
+    <img v-if="computedCoverUrl" :src="computedCoverUrl" :alt="title" />
     <div v-else class="poster-placeholder">
       <span>{{ title }}</span>
     </div>
@@ -24,6 +24,13 @@ const props = withDefaults(
 
 const computedCoverUrl = computed(() => {
   if (!props.cover) return ''
+  if (
+      props.cover.startsWith('asset://') ||
+      props.cover.startsWith('http://asset.localhost') ||
+      props.cover.startsWith('https://asset.localhost')
+  ) {
+    return props.cover
+  }
   return convertFileSrc(props.cover)
 })
 </script>

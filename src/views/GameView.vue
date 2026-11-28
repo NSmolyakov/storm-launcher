@@ -1,4 +1,4 @@
-<<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGames } from '../composables/useGames'
@@ -120,7 +120,6 @@ onMounted(() => {
             <!-- Состояние подготовки -->
             <div class="launching-status-container">
               <BaseButton
-                  disabled="true"
                   variant="primary"
                   size="lg"
                   >Готовим к запуску</BaseButton>
