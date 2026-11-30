@@ -87,11 +87,6 @@ onMounted(() => {
 
 <template>
   <div class="game-view">
-    <div class="game-topbar">
-      <BaseButton variant="ghost" @click="goBackToLibrary">
-        ← Назад в библиотеку
-      </BaseButton>
-    </div>
 
     <div v-if="isLoading && !matchedGame" class="game-not-found">
       <p>Загрузка данных игры...</p>

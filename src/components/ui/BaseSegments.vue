@@ -42,7 +42,7 @@ const selectSegment = (value: string | number) => {
       <!-- Используем готовый компонент BaseBadge -->
       <BaseBadge
           v-if="item.badge !== undefined"
-          :variant="modelValue === item.value ? 'active' : 'default'"
+          :variant="modelValue === item.value ? 'default' : 'default'"
           size="sm"
       >
         {{ item.badge }}
