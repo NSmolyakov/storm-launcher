@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { invoke } from '@tauri-apps/api/core'
 import { useGames } from '../composables/useGames'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import GameCover from '@/components/ui/GameCover.vue'
@@ -10,25 +11,32 @@ const router = useRouter()
 const { games, isLoading, fetchGames, getGameById } = useGames()
 
 const isLaunching = ref(false)
+const launchError = ref<string | null>(null)
 
 const gameId = computed(() => {
   const param = route.params.id
-  return Array.isArray(param) ? param[0] : param
+  if (Array.isArray(param)) return param[0] ?? ''
+  return typeof param === 'string' ? param : ''
 })
 
-// Ищем игру в общем состоянии по ID из URL
-const matchedGame = computed(() => getGameById(gameId.value))
+// Ищем исходную игру в общем состоянии по ID из URL
+const matchedGame = computed(() => {
+  if (!gameId.value) return undefined
+  return getGameById(gameId.value)
+})
 
-// Объединяем реальные данные из бэкенда с временными метаданными (пока их нет в Rust)
+// Объединяем реальные данные из бэкенда с временными метаданными
 const game = computed(() => {
   const base = matchedGame.value
 
   return {
-    id: base?.id ?? gameId.value ?? '',
+    id: base?.id ?? gameId.value,
     title: base?.title ?? 'Неизвестная игра',
     cover: base?.cover ?? null,
     executablePath: base?.executable_path ?? '',
+    externalId: base?.externalId ?? null,
     installed: base?.installed ?? true,
+    source: base?.source ?? null,
 
     // Временные / дефолтные поля до расширения модели в Rust
     playTime: '0 часов',
@@ -42,27 +50,49 @@ const game = computed(() => {
     version: '—',
     size: '—',
     description: base
-        ? `Локальная игра из библиотеки (${base.executable_path}).`
+        ? `Игра из библиотеки (${base.executable_path}).`
         : 'Информация об игре отсутствует.',
   }
 })
 
-const handlePlay = () => {
+async function handlePlay() {
+  const targetGame = matchedGame.value
+  if (!targetGame || isLaunching.value) return
+
+  launchError.value = null
   isLaunching.value = true
-  // Здесь позже подключим реальную команду запуска через Tauri invoke
+
+  try {
+    await invoke('launch_game', { game: targetGame })
+  } catch (err) {
+    console.error('Не удалось запустить игру:', err)
+    launchError.value = typeof err === 'string' ? err : 'Ошибка запуска игры'
+  } finally {
+    setTimeout(() => {
+      isLaunching.value = false
+    }, 1200)
+  }
 }
 
-const goBackToLibrary = () => {
+function goBackToLibrary() {
   router.push({ name: 'library' })
 }
 
 onMounted(() => {
-  fetchGames()
+  if (!games.value.length) {
+    fetchGames()
+  }
 })
 </script>
 
 <template>
   <div class="game-view">
+    <div class="game-topbar">
+      <BaseButton variant="ghost" @click="goBackToLibrary">
+        ← Назад в библиотеку
+      </BaseButton>
+    </div>
+
     <div v-if="isLoading && !matchedGame" class="game-not-found">
       <p>Загрузка данных игры...</p>
     </div>
@@ -74,6 +104,7 @@ onMounted(() => {
       </BaseButton>
     </div>
 
+    <template v-else>
       <div class="game-hero">
         <div class="game-poster-wrapper">
           <GameCover
@@ -84,115 +115,119 @@ onMounted(() => {
         </div>
 
         <div class="game-hero-content">
-        <div class="game-hero-wrap">
-        <h1>{{ game.title }}</h1>
+          <div class="game-hero-wrap">
+            <h1>{{ game.title }}</h1>
 
-        <!-- Блок действий -->
-        <div class="game-actions-row">
-          <template v-if="!isLaunching">
-            <BaseButton
-                variant="primary"
-                size="lg"
-                icon-name="Play"
-                @click="handlePlay"
-            >
-              Играть
-            </BaseButton>
+            <!-- Блок действий -->
+            <div class="game-actions-row">
+              <template v-if="!isLaunching">
+                <BaseButton
+                    variant="primary"
+                    size="lg"
+                    icon-name="Play"
+                    :disabled="!matchedGame"
+                    @click="handlePlay"
+                >
+                  Играть
+                </BaseButton>
 
-            <div class="game-meta-stats">
+                <div class="game-meta-stats">
+                  <div class="stats-item">
+                    <p class="text-caption stats-item-caption">Время в игре:</p>
+                    <p class="text-body-small stats-item-value">{{ game.playTime }}</p>
+                  </div>
 
-              <div class="stats-item">
-              <p class="text-caption stats-item-caption"> Время в игре:</p>
-                <p class="text-body-small stats-item-value">{{ game.playTime }} </p>
-              </div>
+                  <span class="separator">|</span>
 
-              <span class="separator">|</span>
-
-              <div  class="stats-item">
-                <p class="text-caption stats-item-caption"> Последний запуск:</p>
-                <p class="text-body-small stats-item-value">{{ game.lastPlayed }}</p>
-              </div>
-
-            </div>
-          </template>
-
-          <template v-else>
-            <!-- Состояние подготовки -->
-            <div class="launching-status-container">
-              <BaseButton
-                  variant="primary"
-                  size="lg"
-                  >Готовим к запуску</BaseButton>
-              <div class="progress-block">
-                <p class="progress-percent">88%</p>
-                <div class="progress-block-description">
-                  <p class="progress-label text-caption">Установка слоя совместимости </p>
-                  <p>{{ game.protonVersion }}</p>
+                  <div class="stats-item">
+                    <p class="text-caption stats-item-caption">Последний запуск:</p>
+                    <p class="text-body-small stats-item-value">{{ game.lastPlayed }}</p>
+                  </div>
                 </div>
+              </template>
 
-              </div>
-              <span class="progress-separator">›</span>
-              <div class="progress-block no-active">
-                <span class="progress-percent">00%</span>
-                <span class="progress-label">Создание изолированной среды<br>{{ game.isolationPath }}</span>
-              </div>
+              <template v-else>
+                <!-- Состояние подготовки -->
+                <div class="launching-status-container">
+                  <BaseButton variant="primary" size="lg">
+                    Готовим к запуску
+                  </BaseButton>
+                  <div class="progress-block">
+                    <p class="progress-percent">88%</p>
+                    <div class="progress-block-description">
+                      <p class="progress-label text-caption">Установка слоя совместимости</p>
+                      <p>{{ game.protonVersion }}</p>
+                    </div>
+                  </div>
+                  <span class="progress-separator">›</span>
+                  <div class="progress-block no-active">
+                    <span class="progress-percent">00%</span>
+                    <span class="progress-label">
+                      Создание изолированной среды<br>{{ game.isolationPath }}
+                    </span>
+                  </div>
+                </div>
+              </template>
             </div>
-          </template>
-        </div>
-        </div>
 
-        <!-- Второстепенные действия -->
-        <div class="game-sub-actions">
-          <button class="text-action-btn text-body-medium" >
-           <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
-            Добавить в избранное
-          </button>
-          <span class="separator">|</span>
-          <button class="text-action-btn text-body-medium">
-            <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings">
-            Настройки игры
-          </button>
+            <p v-if="launchError" class="launch-error">
+              {{ launchError }}
+            </p>
+          </div>
+
+          <!-- Второстепенные действия -->
+          <div class="game-sub-actions">
+            <button type="button" class="text-action-btn text-body-medium">
+              <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
+              Добавить в избранное
+            </button>
+            <span class="separator">|</span>
+            <button type="button" class="text-action-btn text-body-medium">
+              <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
+              Настройки игры
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Секция: Изолированная среда -->
-    <section class="game-card-section">
-      <div class="section-icon-wrap">
-        <img src="@/assets/icons/stylized/Isolated-Environment.svg" alt="Isolated Environment" />
-      </div>
-      <div class="section-body">
-        <h3>Изолированная среда</h3>
-        <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
-        <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
-        <button class="link-btn">Изменить</button>
-      </div>
-    </section>
-
-    <!-- Секция: Дополнительные параметры запуска -->
-    <section class="game-card-section">
-      <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
-      <div class="section-body">
-        <h3>Дополнительные параметры запуска</h3>
-        <p class="section-text">{{ game.launchParams }}</p>
-        <button class="link-btn">Изменить</button>
-      </div>
-    </section>
-
-    <!-- Секция: Об игре -->
-    <section class="game-card-section">
-      <img src="../assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
-      <div class="section-body">
-        <h3>Об игре</h3>
-        <div class="about-block">
-          <p>Разработчик: <span>{{ game.developer }}</span></p>
-          <p>Издатель: <span>{{ game.publisher }}</span></p>
-          <p>Установленная версия: <span>{{ game.version }}</span></p>
-          <p>Размер: <span>{{ game.size }}</span></p>
+      <!-- Секция: Изолированная среда -->
+      <section class="game-card-section">
+        <div class="section-icon-wrap">
+          <img src="@/assets/icons/stylized/Isolated-Environment.svg" alt="Isolated Environment" />
         </div>
-        <p class="game-description-text">{{ game.description }}</p>
-      </div>
-    </section>
+        <div class="section-body">
+          <h3>Изолированная среда</h3>
+          <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
+          <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
+          <button type="button" class="link-btn">Изменить</button>
+        </div>
+      </section>
+
+      <!-- Секция: Дополнительные параметры запуска -->
+      <section class="game-card-section">
+        <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
+        <div class="section-body">
+          <h3>Дополнительные параметры запуска</h3>
+          <p class="section-text">{{ game.launchParams }}</p>
+          <button type="button" class="link-btn">Изменить</button>
+        </div>
+      </section>
+
+      <!-- Секция: Об игре -->
+      <section class="game-card-section">
+        <img src="../assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
+        <div class="section-body">
+          <h3>Об игре</h3>
+          <div class="about-block">
+            <p>Разработчик: <span>{{ game.developer }}</span></p>
+            <p>Издатель: <span>{{ game.publisher }}</span></p>
+            <p>Установленная версия: <span>{{ game.version }}</span></p>
+            <p>Размер: <span>{{ game.size }}</span></p>
+          </div>
+          <p class="game-description-text">{{ game.description }}</p>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 

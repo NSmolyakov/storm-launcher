@@ -1,6 +1,6 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Game {
     pub id: String,
@@ -17,7 +17,6 @@ pub struct Game {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_played: Option<u64>,
 }
-
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CompatibilityLayer {

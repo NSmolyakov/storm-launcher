@@ -4,6 +4,7 @@ mod local;
 mod models;
 mod steam;
 mod tray;
+mod launcher;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -13,6 +14,7 @@ pub fn run() {
             local::get_library_games,
             steam::get_steam_games,
             heroic::get_heroic_games,
+            launcher::launch_game,
         ])
         .setup(|app| {
             tray::setup_tray(app.handle())?;
