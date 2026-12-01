@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import Sidebar from '@/components/shell/Sidebar.vue'
 import HeadBar from '@/components/shell/HeadBar.vue'
-import AddGameModal from '@/components/modals/AddGameModal.vue'
+import AddGameModal from '@/components/overlays/AddGameModal.vue'
 
 // По умолчанию модалка закрыта (false)
 const isAddGameModalOpen = ref(false)

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { DropdownOption } from '@/types/dropdown'
+import { useLibraryFilters } from '@/composables/library'
+
+const { openFiltersDrawer } = useLibraryFilters()
 
 interface Props {
   sortBy?: string
@@ -19,6 +22,11 @@ const emit = defineEmits<{
   'open-filters': []
   'open-personalization': []
 }>()
+
+function handleOpenFilters() {
+  openFiltersDrawer()
+  emit('open-filters')
+}
 </script>
 
 <template>
@@ -26,7 +34,7 @@ const emit = defineEmits<{
     <button
         type="button"
         class="action-btn"
-        @click="emit('open-filters')"
+        @click="handleOpenFilters"
     >
       <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Фильтры" />
       Фильтры и сортировка

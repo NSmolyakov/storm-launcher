@@ -8,11 +8,14 @@ import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import type { DropdownOption } from '@/types/dropdown.ts'
 import BaseDrawer from '@/components/ui/BaseDrawer.vue'
+import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
+import { useLibraryFilters } from '@/composables/library'
+import type { DropdownOption } from '@/types/dropdown'
 
 const router = useRouter()
 const { games, gamesCount, fetchGames } = useGames()
+const { filterSettings } = useLibraryFilters()
 
 const searchQuery = ref('')
 const activeTab = ref('all')
@@ -37,17 +40,41 @@ watchEffect(() => {
   }
 })
 
+function matchesSource(rawSource?: string | null): boolean {
+  const normalized = (rawSource ?? '').toLowerCase()
+  const { sources } = filterSettings.value
+
+  if (normalized.includes('steam')) return sources.steam
+  if (normalized.includes('epic')) return sources.epic
+  if (normalized.includes('heroic')) return sources.heroic
+  return sources.local
+}
+
 const filteredGames = computed(() => {
-  return games.value.filter(game => {
-    // Если в будущем добавим поле isFavorite в Rust, фильтрация тоже заработает
-    if (activeTab.value === 'favorites' && !(game as any).isFavorite) return false
-    if (
-        searchQuery.value.trim() &&
-        !game.title.toLowerCase().includes(searchQuery.value.toLowerCase())
-    ) {
+  const query = searchQuery.value.trim().toLowerCase()
+
+  const filtered = games.value.filter((game) => {
+    if (activeTab.value === 'favorites' && !(game as { isFavorite?: boolean }).isFavorite) {
+      return false
+    }
+    if (!matchesSource(game.source)) {
+      return false
+    }
+    if (query && !game.title.toLowerCase().includes(query)) {
       return false
     }
     return true
+  })
+
+  return [...filtered].sort((a, b) => {
+    if (filterSettings.value.sortBy === 'title') {
+      return a.title.localeCompare(b.title)
+    }
+    if (filterSettings.value.sortBy === 'added') {
+      return (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0)
+    }
+    // По времени в игре — временный фолбэк по алфавиту
+    return a.title.localeCompare(b.title)
   })
 })
 
@@ -70,19 +97,21 @@ onMounted(() => {
   fetchGames()
 })
 
-const filtersDrawerOpen = ref(false)
 const personalizationDrawerOpen = ref(false)
 </script>
 
 <template>
   <Teleport to="#headbar-content-outlet">
     <div class="library-headbar-controls">
-      <BaseSearchField v-model="searchQuery" class="flex-search" placeholder="Название игры, разработчик, издатель" />
+      <BaseSearchField
+          v-model="searchQuery"
+          class="flex-search"
+          placeholder="Название игры, разработчик, издатель"
+      />
       <BaseSegments v-model="activeTab" :items="tabs" />
       <LibraryControls
           v-model:sort-by="sortBy"
           :sort-options="sortOptions"
-          @open-filters="filtersDrawerOpen = true"
           @open-personalization="personalizationDrawerOpen = true"
       />
     </div>
@@ -102,7 +131,6 @@ const personalizationDrawerOpen = ref(false)
 
     <BaseDropZone v-if="games.length === 0" @drop-file="handleFileDrop">
       <div class="empty-state-content">
-
         <div class="empty-icon">💻</div>
         <h2>Библиотека пуста</h2>
         <p class="empty-subtitle text-body-medium">Давай в неё что-нибудь добавим</p>
@@ -116,16 +144,11 @@ const personalizationDrawerOpen = ref(false)
           Добавить игру
         </BaseButton>
 
-        <p class="text-caption ">Или просто перенесите файл в эту область</p>
+        <p class="text-caption">Или просто перенесите файл в эту область</p>
       </div>
     </BaseDropZone>
 
-    <BaseDrawer
-        v-model:open="filtersDrawerOpen"
-        title="Фильтры и сортировка"
-    >
-      <!-- Секции группировки, сортировки и источников -->
-    </BaseDrawer>
+    <LibraryFiltersDrawer />
 
     <BaseDrawer
         v-model:open="personalizationDrawerOpen"
@@ -133,7 +156,6 @@ const personalizationDrawerOpen = ref(false)
     >
       <!-- Размер карточек, метки, кнопка при наведении -->
     </BaseDrawer>
-
   </div>
 </template>
 

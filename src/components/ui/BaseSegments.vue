@@ -59,6 +59,7 @@ const selectSegment = (value: string | number) => {
   padding: 4px;
   border-radius: var(--radius-default, 8px);
   box-sizing: border-box;
+  width: min-content;
 }
 
 .segment-button {
