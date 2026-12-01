@@ -1,14 +1,21 @@
 import { ref } from 'vue'
 import {
     DEFAULT_LIBRARY_FILTERS,
+    DEFAULT_LIBRARY_PERSONALIZATION,
     type LibraryFilterSettings,
+    type LibraryPersonalizationSettings,
 } from '@/types/library'
 
 const isFiltersDrawerOpen = ref(false)
+const isPersonalizationDrawerOpen = ref(false)
 
 const filterSettings = ref<LibraryFilterSettings>({
     ...DEFAULT_LIBRARY_FILTERS,
     sources: { ...DEFAULT_LIBRARY_FILTERS.sources },
+})
+
+const personalizationSettings = ref<LibraryPersonalizationSettings>({
+    ...DEFAULT_LIBRARY_PERSONALIZATION,
 })
 
 export function useLibraryFilters() {
@@ -33,5 +40,29 @@ export function useLibraryFilters() {
         openFiltersDrawer,
         closeFiltersDrawer,
         resetFilters,
+    }
+}
+
+export function useLibraryPersonalization() {
+    function openPersonalizationDrawer() {
+        isPersonalizationDrawerOpen.value = true
+    }
+
+    function closePersonalizationDrawer() {
+        isPersonalizationDrawerOpen.value = false
+    }
+
+    function resetPersonalization() {
+        personalizationSettings.value = {
+            ...DEFAULT_LIBRARY_PERSONALIZATION,
+        }
+    }
+
+    return {
+        isPersonalizationDrawerOpen,
+        personalizationSettings,
+        openPersonalizationDrawer,
+        closePersonalizationDrawer,
+        resetPersonalization,
     }
 }

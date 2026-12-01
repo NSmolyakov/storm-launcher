@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { DropdownOption } from '@/types/dropdown'
-import { useLibraryFilters } from '@/composables/library'
+import {useLibraryFilters, useLibraryPersonalization} from '@/composables/library'
+
 
 const { openFiltersDrawer } = useLibraryFilters()
+const { openPersonalizationDrawer } = useLibraryPersonalization()
 
 interface Props {
   sortBy?: string
@@ -43,7 +45,7 @@ function handleOpenFilters() {
     <button
         type="button"
         class="action-btn"
-        @click="emit('open-personalization')"
+        @click="openPersonalizationDrawer"
     >
       <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация" />
       Персонализация

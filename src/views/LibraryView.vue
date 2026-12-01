@@ -8,10 +8,10 @@ import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import BaseDrawer from '@/components/ui/BaseDrawer.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
 import { useLibraryFilters } from '@/composables/library'
 import type { DropdownOption } from '@/types/dropdown'
+import LibraryPersonalizationDrawer from "@/components/overlays/LibraryPersonalizationDrawer.vue";
 
 const router = useRouter()
 const { games, gamesCount, fetchGames } = useGames()
@@ -96,8 +96,6 @@ const openAddGameModal = () => {
 onMounted(() => {
   fetchGames()
 })
-
-const personalizationDrawerOpen = ref(false)
 </script>
 
 <template>
@@ -112,7 +110,6 @@ const personalizationDrawerOpen = ref(false)
       <LibraryControls
           v-model:sort-by="sortBy"
           :sort-options="sortOptions"
-          @open-personalization="personalizationDrawerOpen = true"
       />
     </div>
   </Teleport>
@@ -149,13 +146,8 @@ const personalizationDrawerOpen = ref(false)
     </BaseDropZone>
 
     <LibraryFiltersDrawer />
-
-    <BaseDrawer
-        v-model:open="personalizationDrawerOpen"
-        title="Персонализация"
-    >
+    <LibraryPersonalizationDrawer/>
       <!-- Размер карточек, метки, кнопка при наведении -->
-    </BaseDrawer>
   </div>
 </template>
 
