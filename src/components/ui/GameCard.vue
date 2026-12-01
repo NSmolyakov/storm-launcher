@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import GameCover from './GameCover.vue'
 import steamLogo from '@/assets/logos/Steam.svg'
 import epicLogo from '@/assets/logos/Epic.svg'
+import heroicLogo from '@/assets/logos/Heroic.svg'
 import gogLogo from '@/assets/logos/GOG.svg'
 
 const props = defineProps<{
@@ -21,6 +22,9 @@ const sourceMark = computed(() => {
 
   if (value.includes('steam')) {
     return { src: steamLogo, alt: 'steam' }
+  }
+  if (value.includes('heroic')) {
+    return { src: heroicLogo, alt: 'heroic' }
   }
   if (value.includes('epic')) {
     return { src: epicLogo, alt: 'epic' }
@@ -73,8 +77,8 @@ const sourceMark = computed(() => {
   position: absolute;
   top:0;
   right: 0;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -84,7 +88,7 @@ const sourceMark = computed(() => {
 }
 
 .game-source-mark img {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 </style>
