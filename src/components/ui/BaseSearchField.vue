@@ -110,7 +110,7 @@ defineExpose({
 /* Ховер и фокус состояния */
 .base-search-field:hover:not(.is-disabled) {
   background-color: var(--color-surface-soft, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--color-border-primary);
+  border: 1px solid var(--color-border-secondary);
 }
 
 .base-search-field.is-focused {

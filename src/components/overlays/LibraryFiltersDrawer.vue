@@ -28,7 +28,6 @@ const sourceItems: Array<{ key: GameSourceFilter; label: string }> = [
   { key: 'steam', label: 'Steam' },
   { key: 'epic', label: 'Epic Games' },
   { key: 'heroic', label: 'Heroic Games' },
-  { key: 'local', label: 'Локальные игры' },
 ]
 
 const groupingValue = computed({

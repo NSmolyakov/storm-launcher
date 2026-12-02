@@ -66,7 +66,7 @@ const selectSegment = (value: string | number) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px; /* Зазор между текстом и бейджем по макету */
+  gap: 6px;
   height: 40px;
   padding: 8px 12px;
   background: transparent;
@@ -75,7 +75,6 @@ const selectSegment = (value: string | number) => {
   color: var(--color-text-default);
   font-size: var(--font-size-body-medium);
   font-family: inherit;
-  font-weight: 400;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
@@ -90,6 +89,6 @@ const selectSegment = (value: string | number) => {
 .segment-button.is-active {
   background-color: var(--color-surface-strong);
   color: var(--color-text-primary);
-  font-weight: 500;
 }
+
 </style>

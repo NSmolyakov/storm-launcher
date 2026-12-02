@@ -2,7 +2,6 @@
 import type { DropdownOption } from '@/types/dropdown'
 import {useLibraryFilters, useLibraryPersonalization} from '@/composables/library'
 
-
 const { openFiltersDrawer } = useLibraryFilters()
 const { openPersonalizationDrawer } = useLibraryPersonalization()
 
@@ -39,7 +38,7 @@ function handleOpenFilters() {
         @click="handleOpenFilters"
     >
       <img src="@/assets/icons/stylized/Sort-Stylized.svg" alt="Фильтры" />
-      Фильтры и сортировка
+      <span>Фильтры и сортировка</span>
     </button>
 
     <button
@@ -48,7 +47,7 @@ function handleOpenFilters() {
         @click="openPersonalizationDrawer"
     >
       <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="Персонализация" />
-      Персонализация
+      <span>Персонализация</span>
     </button>
   </div>
 </template>
@@ -82,38 +81,4 @@ function handleOpenFilters() {
   border-radius: var(--radius-default);
 }
 
-.header-dropdown {
-  height: 100%;
-}
-
-.header-dropdown .trigger-caret {
-  display: none;
-}
-
-.header-dropdown .dropdown-trigger {
-  height: 100%;
-  gap: 6px;
-  padding: 0 12px;
-  border-radius: var(--radius-default);
-  font-size: var(--font-size-body-medium);
-  border: none;
-}
-
-.header-dropdown .dropdown-trigger:hover:not(:disabled) {
-  background-color: var(--color-surface-soft);
-  color: var(--color-text-default);
-  border: none;
-}
-
-.header-dropdown.is-open .dropdown-trigger {
-  background-color: var(--color-surface-medium);
-  color: var(--color-text-primary);
-  border: none;
-}
-
-.personalize-menu {
-  padding: 6px 10px;
-  color: var(--color-text-default);
-  font-size: 13px;
-}
 </style>

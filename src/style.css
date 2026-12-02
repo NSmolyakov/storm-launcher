@@ -6,6 +6,19 @@
     font-display: swap;
 }
 
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
+    background-color: var( --color-surface-default);
+    color: var(--color-text-default);
+    overflow: hidden;
+    user-select: none;
+}
 
 :root {
 
@@ -117,20 +130,4 @@ span {
     font-size: var(--font-size-caption);
     line-height: var(--line-height-caption);
     font-weight: 400;
-}
-
-
-/* Сброс базовых стилей */
-*, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-body {
-    font-family: 'Ubuntu', system-ui, -apple-system, sans-serif;
-    background-color: var( --color-surface-default);
-    color: var(--color-text-default);
-    overflow: hidden;
-    user-select: none;
 }
