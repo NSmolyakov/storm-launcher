@@ -6,13 +6,15 @@ withDefaults(
       disabled?: boolean
       loading?: boolean
       iconName?: string
+      block?: boolean
     }>(),
     {
       variant: 'primary',
       size: 'md',
       disabled: false,
       loading: false,
-      iconName: undefined
+      iconName: undefined,
+      block: false
     }
 )
 
@@ -27,12 +29,17 @@ const getIconUrl = (name: string) => {
 
 <template>
   <button
+      type="button"
       class="base-button"
       :class="[
-      `variant-${variant}`,
-      `size-${size}`,
-      { 'is-loading': loading, 'is-disabled': disabled }
-    ]"
+    `variant-${variant}`,
+    `size-${size}`,
+    {
+      'is-loading': loading,
+      'is-disabled': disabled,
+      'is-block': block
+    }
+  ]"
       :disabled="disabled || loading"
       @click="(e) => $emit('click', e)"
   >
@@ -152,4 +159,28 @@ const getIconUrl = (name: string) => {
   height: 100%;
   object-fit: contain;
 }
+
+/* На всю ширину контейнера */
+.base-button.is-block {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Спиннер при загрузке */
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: base-button-spin 0.65s linear infinite;
+}
+
+@keyframes base-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 </style>

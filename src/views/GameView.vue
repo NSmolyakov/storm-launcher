@@ -1,23 +1,42 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { invoke } from '@tauri-apps/api/core'
 import { useGames } from '../composables/useGames'
 import { resolveGameSource } from '@/utils/gameSource'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import GameCover from '@/components/ui/GameCover.vue'
+import GameSettingsDrawer, {
+  type GameSettingsFocusField,
+} from '@/components/overlays/GameSettingsDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
 const { games, isLoading, fetchGames, getGameById } = useGames()
 
+// Состояние запуска игры
 const isLaunching = ref(false)
 const launchError = ref<string | null>(null)
+
+// Состояние дровера настроек игры и целевого поля фокуса
+const isGameSettingsDrawerOpen = ref(false)
+const settingsFocusField = ref<GameSettingsFocusField>(null)
+
+// Временное локальное состояние настроек для текущей игры до подключения хранения на бэкенде
+const customProtonVersion = ref<string | null>(null)
+const customLaunchParams = ref<string | null>(null)
 
 const gameId = computed(() => {
   const param = route.params.id
   if (Array.isArray(param)) return param[0] ?? ''
   return typeof param === 'string' ? param : ''
+})
+
+// Сбрасываем локальные настройки и ошибки запуска при переходе на другую игру
+watch(gameId, () => {
+  customProtonVersion.value = null
+  customLaunchParams.value = null
+  launchError.value = null
 })
 
 // Ищем исходную игру в общем состоянии по ID из URL
@@ -44,8 +63,8 @@ const game = computed(() => {
     lastPlayed: 'Не запускалась',
     isFavorite: false,
     isolationPath: base?.executable_path || 'Не указан',
-    protonVersion: 'Proton Cachy OS latest',
-    launchParams: 'Отсутствуют',
+    protonVersion: customProtonVersion.value ?? 'Proton Cachy OS latest',
+    launchParams: customLaunchParams.value ?? 'Отсутствуют',
     developer: 'Не указан',
     publisher: 'Не указан',
     version: '—',
@@ -58,6 +77,19 @@ const game = computed(() => {
 
 const sourceInfo = computed(() => resolveGameSource(game.value.source))
 const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
+
+function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
+  settingsFocusField.value = focusField
+  isGameSettingsDrawerOpen.value = true
+}
+
+function handleSaveGameSettings(payload: {
+  protonVersion: string
+  launchParams: string
+}) {
+  customProtonVersion.value = payload.protonVersion
+  customLaunchParams.value = payload.launchParams
+}
 
 async function handlePlay() {
   const targetGame = matchedGame.value
@@ -140,8 +172,8 @@ onMounted(() => {
                     <div class="source-meta-text">
                       <p class="text-caption stats-item-caption">Источник:</p>
                       <span class="text-body-small stats-item-value">
-        {{ sourceInfo.label }}
-      </span>
+                        {{ sourceInfo.label }}
+                      </span>
                     </div>
                   </div>
 
@@ -164,7 +196,7 @@ onMounted(() => {
               <template v-else>
                 <!-- Состояние подготовки -->
                 <div class="launching-status-container">
-                  <BaseButton variant="primary" size="lg">
+                  <BaseButton variant="primary" size="lg" disabled>
                     Готовим к запуску
                   </BaseButton>
                   <div class="progress-block">
@@ -199,7 +231,11 @@ onMounted(() => {
 
             <template v-if="isStormManaged">
               <span class="separator">|</span>
-              <button type="button" class="text-action-btn text-body-medium">
+              <button
+                  type="button"
+                  class="text-action-btn text-body-medium"
+                  @click="openGameSettingsDrawer(null)"
+              >
                 <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
                 Настройки игры
               </button>
@@ -217,23 +253,39 @@ onMounted(() => {
           <h3>Изолированная среда</h3>
           <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
           <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
-          <button type="button" class="link-btn">Изменить</button>
+          <button
+              type="button"
+              class="link-btn"
+              @click="openGameSettingsDrawer('proton')"
+          >
+            Изменить
+          </button>
         </div>
       </section>
 
       <!-- Секция: Дополнительные параметры запуска (только для игр Storm) -->
       <section v-if="isStormManaged" class="game-card-section">
-        <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
+        <div class="section-icon-wrap">
+          <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
+        </div>
         <div class="section-body">
           <h3>Дополнительные параметры запуска</h3>
           <p class="section-text">{{ game.launchParams }}</p>
-          <button type="button" class="link-btn">Изменить</button>
+          <button
+              type="button"
+              class="link-btn"
+              @click="openGameSettingsDrawer('launch-params')"
+          >
+            Изменить
+          </button>
         </div>
       </section>
 
       <!-- Секция: Об игре -->
       <section class="game-card-section">
-        <img src="../assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
+        <div class="section-icon-wrap">
+          <img src="@/assets/icons/stylized/Sticker-Stylized.svg" alt="Об игре" />
+        </div>
         <div class="section-body">
           <h3>Об игре</h3>
           <div class="about-block">
@@ -246,6 +298,17 @@ onMounted(() => {
         </div>
       </section>
     </template>
+
+    <!-- Дровер настроек игры -->
+    <GameSettingsDrawer
+        v-model:open="isGameSettingsDrawerOpen"
+        :game-id="game.id"
+        :game-title="game.title"
+        :proton-version="game.protonVersion"
+        :launch-params="game.launchParams"
+        :focus-field="settingsFocusField"
+        @save="handleSaveGameSettings"
+    />
   </div>
 </template>
 
