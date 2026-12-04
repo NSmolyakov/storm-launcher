@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { invoke } from '@tauri-apps/api/core'
 import { useGames } from '../composables/useGames'
+import { resolveGameSource } from '@/utils/gameSource'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import GameCover from '@/components/ui/GameCover.vue'
 
@@ -55,6 +56,9 @@ const game = computed(() => {
   }
 })
 
+const sourceInfo = computed(() => resolveGameSource(game.value.source))
+const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
+
 async function handlePlay() {
   const targetGame = matchedGame.value
   if (!targetGame || isLaunching.value) return
@@ -87,7 +91,6 @@ onMounted(() => {
 
 <template>
   <div class="game-view">
-
     <div v-if="isLoading && !matchedGame" class="game-not-found">
       <p>Загрузка данных игры...</p>
     </div>
@@ -127,6 +130,23 @@ onMounted(() => {
                 </BaseButton>
 
                 <div class="game-meta-stats">
+                  <div class="source-meta-block">
+                    <img
+                        v-if="sourceInfo.icon"
+                        :src="sourceInfo.icon"
+                        :alt="sourceInfo.label"
+                        class="source-meta-icon"
+                    />
+                    <div class="source-meta-text">
+                      <p class="text-caption stats-item-caption">Источник:</p>
+                      <span class="text-body-small stats-item-value">
+        {{ sourceInfo.label }}
+      </span>
+                    </div>
+                  </div>
+
+                  <span class="separator">|</span>
+
                   <div class="stats-item">
                     <p class="text-caption stats-item-caption">Время в игре:</p>
                     <p class="text-body-small stats-item-value">{{ game.playTime }}</p>
@@ -176,17 +196,20 @@ onMounted(() => {
               <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
               Добавить в избранное
             </button>
-            <span class="separator">|</span>
-            <button type="button" class="text-action-btn text-body-medium">
-              <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
-              Настройки игры
-            </button>
+
+            <template v-if="isStormManaged">
+              <span class="separator">|</span>
+              <button type="button" class="text-action-btn text-body-medium">
+                <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
+                Настройки игры
+              </button>
+            </template>
           </div>
         </div>
       </div>
 
-      <!-- Секция: Изолированная среда -->
-      <section class="game-card-section">
+      <!-- Секция: Изолированная среда (только для игр Storm) -->
+      <section v-if="isStormManaged" class="game-card-section">
         <div class="section-icon-wrap">
           <img src="@/assets/icons/stylized/Isolated-Environment.svg" alt="Isolated Environment" />
         </div>
@@ -198,8 +221,8 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- Секция: Дополнительные параметры запуска -->
-      <section class="game-card-section">
+      <!-- Секция: Дополнительные параметры запуска (только для игр Storm) -->
+      <section v-if="isStormManaged" class="game-card-section">
         <img src="@/assets/icons/stylized/Code-Stylized.svg" alt="Code" />
         <div class="section-body">
           <h3>Дополнительные параметры запуска</h3>
@@ -418,6 +441,30 @@ onMounted(() => {
 
 .no-active{
   opacity: 32%;
+}
+
+.game-meta-stats {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.source-meta-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.source-meta-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.source-meta-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 </style>
