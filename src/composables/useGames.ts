@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { useLibraryFilters } from '@/composables/library'
 import { matchesGameSourceFilter } from '@/utils/gameSource'
 import type {
+    AddCustomGameInput,
     Game,
     GroupingMode,
     LibraryFilterSettings,
@@ -15,6 +16,7 @@ import type {
 export type { Game, LibraryGame }
 
 const FAVORITES_STORAGE_KEY = 'storm_favorite_game_ids'
+const CUSTOM_GAMES_STORAGE_KEY = 'storm_custom_games'
 
 const games = ref<LibraryGame[]>([])
 const isLoading = ref(false)
@@ -40,7 +42,63 @@ function saveFavoriteIds(ids: Set<string>) {
     }
 }
 
+function isValidStoredGame(item: unknown): item is Game {
+    if (!item || typeof item !== 'object') return false
+    const record = item as Record<string, unknown>
+    return (
+        typeof record.id === 'string' &&
+        record.id.trim().length > 0 &&
+        typeof record.title === 'string' &&
+        record.title.trim().length > 0 &&
+        typeof record.executablePath === 'string' &&
+        record.executablePath.trim().length > 0
+    )
+}
+
+function loadCustomGames(): Game[] {
+    try {
+        const raw = localStorage.getItem(CUSTOM_GAMES_STORAGE_KEY)
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed.filter(isValidStoredGame) : []
+    } catch {
+        return []
+    }
+}
+
+function saveCustomGames(list: readonly Game[]) {
+    try {
+        localStorage.setItem(CUSTOM_GAMES_STORAGE_KEY, JSON.stringify(list))
+    } catch (err) {
+        console.error('Не удалось сохранить добавленные игры:', err)
+    }
+}
+
+async function ensureCustomCoverScope(list: readonly Game[]) {
+    const coverPaths = list
+        .map((game) => game.cover)
+        .filter(
+            (cover): cover is string =>
+                typeof cover === 'string' &&
+                cover.trim().length > 0 &&
+                !cover.startsWith('data:') &&
+                !cover.startsWith('blob:') &&
+                !cover.startsWith('http://') &&
+                !cover.startsWith('https://') &&
+                !cover.startsWith('asset://')
+        )
+
+    if (coverPaths.length === 0) return
+
+    try {
+        await invoke('allow_asset_files', { paths: coverPaths })
+    } catch {
+        // Игнорируем вне среды Tauri (например, в dev-браузере)
+    }
+}
+
 const favoriteIds = ref<Set<string>>(loadFavoriteIds())
+const customGames = ref<Game[]>(loadCustomGames())
 
 function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
     return {
@@ -159,6 +217,8 @@ export function useGames() {
 
         inflightPromise = (async () => {
             try {
+                await ensureCustomCoverScope(customGames.value)
+
                 const [localRes, steamRes, heroicRes] = await Promise.allSettled([
                     invoke<Game[]>('get_library_games'),
                     invoke<Game[]>('get_steam_games'),
@@ -166,6 +226,14 @@ export function useGames() {
                 ])
                 const merged: LibraryGame[] = []
                 const seenIds = new Set<string>()
+
+                for (const item of customGames.value) {
+                    const normalized = normalizeGame(item, 'local')
+                    if (!seenIds.has(normalized.id)) {
+                        seenIds.add(normalized.id)
+                        merged.push(normalized)
+                    }
+                }
 
                 if (localRes.status === 'fulfilled') {
                     for (const item of localRes.value) {
@@ -228,6 +296,41 @@ export function useGames() {
         return inflightPromise
     }
 
+    const addCustomGame = (input: AddCustomGameInput): LibraryGame => {
+        const title = input.title.trim()
+        const executablePath = input.executablePath.trim()
+        const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+
+        const newGame: Game = {
+            id,
+            title,
+            executablePath,
+            cover: input.cover?.trim() || null,
+            installed: true,
+            source: 'local',
+            platform: input.platform,
+            compatibilityLayer:
+                input.platform === 'windows' && input.compatibilityLayer?.trim()
+                    ? input.compatibilityLayer.trim()
+                    : undefined,
+            description: input.description?.trim() || undefined,
+        }
+
+        customGames.value = [newGame, ...customGames.value]
+        saveCustomGames(customGames.value)
+
+        if (input.isFavorite) {
+            const nextFavorites = new Set(favoriteIds.value)
+            nextFavorites.add(id)
+            favoriteIds.value = nextFavorites
+            saveFavoriteIds(nextFavorites)
+        }
+
+        const normalized = normalizeGame(newGame, 'local')
+        games.value = [normalized, ...games.value]
+        return normalized
+    }
+
     const getGameById = (id: string | undefined | null): LibraryGame | undefined => {
         if (!id) return undefined
         const decodedId = decodeURIComponent(id)
@@ -243,6 +346,7 @@ export function useGames() {
         isLoading,
         error,
         fetchGames,
+        addCustomGame,
         getGameById,
         toggleFavorite,
         isFavorite,

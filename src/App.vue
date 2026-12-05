@@ -1,19 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import Sidebar from '@/components/shell/Sidebar.vue'
 import HeadBar from '@/components/shell/HeadBar.vue'
 import AddGameModal from '@/components/overlays/AddGameModal.vue'
+import { useAddGameModal } from '@/composables/library'
 
-// По умолчанию модалка закрыта (false)
-const isAddGameModalOpen = ref(false)
-
-const openAddGameModal = () => {
-  isAddGameModalOpen.value = true
-}
-
-const closeAddGameModal = () => {
-  isAddGameModalOpen.value = false
-}
+const { isAddGameModalOpen, openAddGameModal, closeAddGameModal } = useAddGameModal()
 </script>
 
 <template>

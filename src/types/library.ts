@@ -1,3 +1,5 @@
+export type GamePlatform = 'windows' | 'linux'
+
 export interface Game {
     id: string
     title: string
@@ -8,6 +10,19 @@ export interface Game {
     externalId?: string
     size?: number
     lastPlayed?: number
+    platform?: GamePlatform
+    compatibilityLayer?: string
+    description?: string
+}
+
+export interface AddCustomGameInput {
+    title: string
+    executablePath: string
+    platform: GamePlatform
+    compatibilityLayer?: string
+    description?: string
+    cover?: string | null
+    isFavorite: boolean
 }
 
 export interface LibraryGame extends Game {

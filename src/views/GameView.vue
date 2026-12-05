@@ -64,15 +64,15 @@ const game = computed(() => {
     lastPlayed: 'Не запускалась',
     isFavorite: Boolean(base?.isFavorite),
     isolationPath: base?.executablePath || 'Не указан',
-    protonVersion: customProtonVersion.value ?? 'Proton Cachy OS latest',
+    protonVersion: customProtonVersion.value ?? base?.compatibilityLayer ?? 'Proton Cachy OS latest',
     launchParams: customLaunchParams.value ?? 'Отсутствуют',
     developer: 'Не указан',
     publisher: 'Не указан',
     version: '—',
     size: '—',
-    description: base
-        ? `Игра из библиотеки (${base.executablePath}).`
-        : 'Информация об игре отсутствует.',
+    description:
+        base?.description?.trim() ||
+        (base ? `Игра из библиотеки (${base.executablePath}).` : 'Информация об игре отсутствует.'),
   }
 })
 

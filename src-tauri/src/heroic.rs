@@ -244,6 +244,9 @@ fn parse_installed_json(
             last_played: None,
             source: Some(format!("Heroic ({store_label})")),
             cover,
+            platform: None,
+            compatibility_layer: None,
+            description: None,
         });
     }
 }

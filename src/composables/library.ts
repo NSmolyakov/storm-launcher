@@ -9,6 +9,7 @@ import {
 
 const isFiltersDrawerOpen = ref(false)
 const isPersonalizationDrawerOpen = ref(false)
+const isAddGameModalOpen = ref(false)
 const searchQuery = ref('')
 const activeTab = ref<LibraryTab>('all')
 
@@ -69,5 +70,21 @@ export function useLibraryPersonalization() {
         openPersonalizationDrawer,
         closePersonalizationDrawer,
         resetPersonalization,
+    }
+}
+
+export function useAddGameModal() {
+    function openAddGameModal() {
+        isAddGameModalOpen.value = true
+    }
+
+    function closeAddGameModal() {
+        isAddGameModalOpen.value = false
+    }
+
+    return {
+        isAddGameModalOpen,
+        openAddGameModal,
+        closeAddGameModal,
     }
 }

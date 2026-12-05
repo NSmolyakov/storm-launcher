@@ -26,8 +26,10 @@ const computedCoverUrl = computed(() => {
   if (!props.cover) return ''
   if (
       props.cover.startsWith('asset://') ||
-      props.cover.startsWith('http://asset.localhost') ||
-      props.cover.startsWith('https://asset.localhost')
+      props.cover.startsWith('http://') ||
+      props.cover.startsWith('https://') ||
+      props.cover.startsWith('data:') ||
+      props.cover.startsWith('blob:')
   ) {
     return props.cover
   }

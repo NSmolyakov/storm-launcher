@@ -231,6 +231,9 @@ pub async fn get_steam_games() -> Result<Vec<Game>, String> {
                     external_id: Some(app_id),
                     size,
                     last_played,
+                    platform: None,
+                    compatibility_layer: None,
+                    description: None,
                 });
             }
         }

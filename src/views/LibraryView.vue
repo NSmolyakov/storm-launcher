@@ -9,13 +9,14 @@ import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
-import { useLibraryFilters } from '@/composables/library'
+import { useAddGameModal, useLibraryFilters } from '@/composables/library'
 import LibraryPersonalizationDrawer from '@/components/overlays/LibraryPersonalizationDrawer.vue'
 import type { LibraryTab } from '@/types/library'
 
 const router = useRouter()
 const { games, gamesCount, favoritesCount, filteredGames, groupedGames, fetchGames } = useGames()
 const { searchQuery, activeTab } = useLibraryFilters()
+const { openAddGameModal } = useAddGameModal()
 
 const tabs = computed<Array<{ value: LibraryTab; label: string; badge: number }>>(() => [
   { value: 'all', label: 'Все', badge: gamesCount.value },
@@ -29,12 +30,8 @@ const handleGameClick = (id: string) => {
   })
 }
 
-const handleFileDrop = (files: FileList) => {
-  console.log('Файл перетащен:', files[0]?.name)
-}
-
-const openAddGameModal = () => {
-  console.log('Открыть модалку добавления игры')
+const handleFileDrop = () => {
+  openAddGameModal()
 }
 
 onMounted(() => {

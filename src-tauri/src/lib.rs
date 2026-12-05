@@ -12,6 +12,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             compatibility::get_compatibility_layers,
             local::get_library_games,
+            local::pick_game_file,
+            local::pick_cover_image,
+            local::find_local_cover,
+            local::allow_asset_files,
             steam::get_steam_games,
             heroic::get_heroic_games,
             launcher::launch_game,
