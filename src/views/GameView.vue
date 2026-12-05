@@ -54,7 +54,7 @@ const game = computed(() => {
     id: base?.id ?? gameId.value,
     title: base?.title ?? 'Неизвестная игра',
     cover: base?.cover ?? null,
-    executablePath: base?.executable_path ?? '',
+    executablePath: base?.executablePath ?? '',
     externalId: base?.externalId ?? null,
     installed: base?.installed ?? true,
     source: base?.source ?? null,
@@ -63,7 +63,7 @@ const game = computed(() => {
     playTime: '0 часов',
     lastPlayed: 'Не запускалась',
     isFavorite: Boolean(base?.isFavorite),
-    isolationPath: base?.executable_path || 'Не указан',
+    isolationPath: base?.executablePath || 'Не указан',
     protonVersion: customProtonVersion.value ?? 'Proton Cachy OS latest',
     launchParams: customLaunchParams.value ?? 'Отсутствуют',
     developer: 'Не указан',
@@ -71,7 +71,7 @@ const game = computed(() => {
     version: '—',
     size: '—',
     description: base
-        ? `Игра из библиотеки (${base.executable_path}).`
+        ? `Игра из библиотеки (${base.executablePath}).`
         : 'Информация об игре отсутствует.',
   }
 })

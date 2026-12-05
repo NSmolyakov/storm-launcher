@@ -1,25 +1,15 @@
 import { ref, computed } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import type { Game, LibraryGame } from '@/types/library'
+
+export type { Game, LibraryGame }
 
 const FAVORITES_STORAGE_KEY = 'storm_favorite_game_ids'
 
-export interface Game {
-    id: string
-    title: string
-    executable_path: string
-    cover: string | null
-    installed: boolean
-    source?: 'local' | 'steam' | string
-    externalId?: string
-    size?: number
-    lastPlayed?: number
-    isFavorite?: boolean
-}
-
-const games = ref<Game[]>([])
+const games = ref<LibraryGame[]>([])
 const isLoading = ref(false)
 const error = ref<string | null>(null)
-let inflightPromise: Promise<Game[]> | null = null
+let inflightPromise: Promise<LibraryGame[]> | null = null
 
 function loadFavoriteIds(): Set<string> {
     try {
@@ -42,7 +32,7 @@ function saveFavoriteIds(ids: Set<string>) {
 
 const favoriteIds = ref<Set<string>>(loadFavoriteIds())
 
-function normalizeGame(game: Game, fallbackSource: string): Game {
+function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
     return {
         ...game,
         source: game.source ?? fallbackSource,
@@ -72,7 +62,7 @@ export function useGames() {
         return favoriteIds.value.has(gameId)
     }
 
-    const fetchGames = async (force = false): Promise<Game[]> => {
+    const fetchGames = async (force = false): Promise<LibraryGame[]> => {
         if (!force && games.value.length > 0) {
             return games.value
         }
@@ -91,7 +81,7 @@ export function useGames() {
                     invoke<Game[]>('get_steam_games'),
                     invoke<Game[]>('get_heroic_games'),
                 ])
-                const merged: Game[] = []
+                const merged: LibraryGame[] = []
                 const seenIds = new Set<string>()
 
                 if (localRes.status === 'fulfilled') {
@@ -155,7 +145,7 @@ export function useGames() {
         return inflightPromise
     }
 
-    const getGameById = (id: string | undefined | null): Game | undefined => {
+    const getGameById = (id: string | undefined | null): LibraryGame | undefined => {
         if (!id) return undefined
         const decodedId = decodeURIComponent(id)
         return games.value.find((game) => game.id === id || game.id === decodedId)
