@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watchEffect } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useGames } from '../composables/useGames'
 import BaseSearchField from '@/components/ui/BaseSearchField.vue'
@@ -10,92 +10,17 @@ import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
 import { useLibraryFilters } from '@/composables/library'
-import type { DropdownOption } from '@/types/dropdown'
 import LibraryPersonalizationDrawer from '@/components/overlays/LibraryPersonalizationDrawer.vue'
+import type { LibraryTab } from '@/types/library'
 
 const router = useRouter()
-const { games, gamesCount, favoritesCount, fetchGames } = useGames()
-const { filterSettings } = useLibraryFilters()
+const { games, gamesCount, favoritesCount, filteredGames, groupedGames, fetchGames } = useGames()
+const { searchQuery, activeTab } = useLibraryFilters()
 
-const searchQuery = ref('')
-const activeTab = ref('all')
-
-const sortBy = ref('name')
-
-const sortOptions: DropdownOption[] = [
-  { label: 'По названию', value: 'name' },
-  { label: 'Недавно запущенные', value: 'recent', meta: 'Proton' },
-  { label: 'Размер', value: 'size' },
-]
-
-const tabs = ref([
-  { value: 'all', label: 'Все', badge: 0 },
-  { value: 'favorites', label: 'Избранное', badge: 0 },
+const tabs = computed<Array<{ value: LibraryTab; label: string; badge: number }>>(() => [
+  { value: 'all', label: 'Все', badge: gamesCount.value },
+  { value: 'favorites', label: 'Избранное', badge: favoritesCount.value },
 ])
-
-// Синхронизируем счётчики вкладок с общим состоянием библиотеки
-watchEffect(() => {
-  if (tabs.value[0]) {
-    tabs.value[0].badge = gamesCount.value
-  }
-  if (tabs.value[1]) {
-    tabs.value[1].badge = favoritesCount.value
-  }
-})
-
-function matchesSource(rawSource?: string | null): boolean {
-  const normalized = (rawSource ?? '').toLowerCase()
-  const { sources } = filterSettings.value
-
-  if (normalized.includes('steam')) return sources.steam
-  if (normalized.includes('epic')) return sources.epic
-  if (normalized.includes('heroic')) return sources.heroic
-  return sources.local
-}
-
-const filteredGames = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-
-  const filtered = games.value.filter((game) => {
-    if (activeTab.value === 'favorites' && !game.isFavorite) {
-      return false
-    }
-    if (!matchesSource(game.source)) {
-      return false
-    }
-    if (query && !game.title.toLowerCase().includes(query)) {
-      return false
-    }
-    return true
-  })
-
-  return [...filtered].sort((a, b) => {
-    if (filterSettings.value.sortBy === 'title') {
-      return a.title.localeCompare(b.title)
-    }
-    if (filterSettings.value.sortBy === 'added') {
-      return (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0)
-    }
-    // По времени в игре — временный фолбэк по алфавиту
-    return a.title.localeCompare(b.title)
-  })
-})
-
-const shouldSeparateFavorites = computed(() => {
-  return (
-      activeTab.value === 'all' &&
-      filterSettings.value.grouping === 'separate-favorites' &&
-      filteredGames.value.some((game) => Boolean(game.isFavorite))
-  )
-})
-
-const favoriteGames = computed(() =>
-    filteredGames.value.filter((game) => Boolean(game.isFavorite))
-)
-
-const otherGames = computed(() =>
-    filteredGames.value.filter((game) => !game.isFavorite)
-)
 
 const handleGameClick = (id: string) => {
   router.push({
@@ -126,23 +51,20 @@ onMounted(() => {
           placeholder="Название игры, разработчик, издатель"
       />
       <BaseSegments v-model="activeTab" :items="tabs" />
-      <LibraryControls
-          v-model:sort-by="sortBy"
-          :sort-options="sortOptions"
-      />
+      <LibraryControls />
     </div>
   </Teleport>
 
   <div class="library-view">
     <template v-if="filteredGames.length > 0">
-      <template v-if="shouldSeparateFavorites">
-        <section v-if="favoriteGames.length > 0" class="library-group">
+      <template v-if="groupedGames.shouldSeparateFavorites">
+        <section v-if="groupedGames.favorites.length > 0" class="library-group">
           <h3 class="library-group-title">
-            Избранное ({{ favoriteGames.length }})
+            Избранное ({{ groupedGames.favorites.length }})
           </h3>
           <div class="games-grid">
             <GameCard
-                v-for="game in favoriteGames"
+                v-for="game in groupedGames.favorites"
                 :key="game.id"
                 :title="game.title"
                 :cover="game.cover"
@@ -152,13 +74,13 @@ onMounted(() => {
           </div>
         </section>
 
-        <section v-if="otherGames.length > 0" class="library-group">
+        <section v-if="groupedGames.others.length > 0" class="library-group">
           <h3 class="library-group-title">
-            Без категории ({{ otherGames.length }})
+            Без категории ({{ groupedGames.others.length }})
           </h3>
           <div class="games-grid">
             <GameCard
-                v-for="game in otherGames"
+                v-for="game in groupedGames.others"
                 :key="game.id"
                 :title="game.title"
                 :cover="game.cover"

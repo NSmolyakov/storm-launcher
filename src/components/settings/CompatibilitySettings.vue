@@ -5,13 +5,7 @@ import { invoke } from '@tauri-apps/api/core'
 import BaseSearchField from '@/components/ui/BaseSearchField.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
 
-interface CompatibilityLayer {
-  id: string
-  name: string
-  info: string
-  is_default: boolean
-  installed: boolean
-}
+import type { CompatibilityLayer } from '@/types/compatibility'
 
 const activeTypeTab = ref('all')
 const typeTabs = [
@@ -105,7 +99,7 @@ onMounted(() => {
         </div>
 
         <div class="card-right">
-          <span v-if="item.is_default" class="default-badge">По умолчанию</span>
+          <span v-if="item.isDefault" class="default-badge">По умолчанию</span>
         </div>
       </div>
     </div>

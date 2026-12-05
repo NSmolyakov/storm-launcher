@@ -27,7 +27,12 @@ fn open_with_xdg(target: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn launch_game(game: Game) -> Result<(), String> {
-    let source = game.source.as_deref().unwrap_or("");
+    let source = game
+        .source
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
 
     if source == "steam" {
         let app_id = game
@@ -41,7 +46,7 @@ pub async fn launch_game(game: Game) -> Result<(), String> {
         return open_with_xdg(&uri);
     }
 
-    if source.starts_with("Heroic") {
+    if source.starts_with("heroic") {
         let app_name = game
             .external_id
             .as_deref()

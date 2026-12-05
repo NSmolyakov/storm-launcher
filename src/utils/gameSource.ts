@@ -1,3 +1,4 @@
+import type { GameSourceFilter } from '@/types/library'
 import steamLogo from '@/assets/logos/Steam.svg'
 import epicLogo from '@/assets/logos/Epic.svg'
 import heroicLogo from '@/assets/logos/Heroic.svg'
@@ -66,4 +67,19 @@ export function resolveGameSource(rawSource?: string | null): GameSourceInfo {
         icon: null,
         isStormManaged: true,
     }
+}
+
+export function resolveGameSourceFilter(rawSource?: string | null): GameSourceFilter {
+    const { key } = resolveGameSource(rawSource)
+    if (key === 'steam' || key === 'epic' || key === 'heroic') {
+        return key
+    }
+    return 'local'
+}
+
+export function matchesGameSourceFilter(
+    rawSource: string | null | undefined,
+    sources: Record<GameSourceFilter, boolean>
+): boolean {
+    return sources[resolveGameSourceFilter(rawSource)]
 }

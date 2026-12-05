@@ -1,6 +1,16 @@
 import { ref, computed } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
-import type { Game, LibraryGame } from '@/types/library'
+import { useLibraryFilters } from '@/composables/library'
+import { matchesGameSourceFilter } from '@/utils/gameSource'
+import type {
+    Game,
+    GroupingMode,
+    LibraryFilterSettings,
+    LibraryGame,
+    LibraryGamesGroups,
+    LibraryTab,
+    SortBy,
+} from '@/types/library'
 
 export type { Game, LibraryGame }
 
@@ -40,6 +50,79 @@ function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
         isFavorite: favoriteIds.value.has(game.id),
     }
 }
+
+function compareGames(a: LibraryGame, b: LibraryGame, sortBy: SortBy): number {
+    if (sortBy === 'added') {
+        return (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title)
+    }
+    // 'title' и временный фолбэк для 'playtime' до появления поля времени в игре
+    return a.title.localeCompare(b.title)
+}
+
+function filterAndSortGames(
+    sourceGames: readonly LibraryGame[],
+    tab: LibraryTab,
+    query: string,
+    settings: LibraryFilterSettings
+): LibraryGame[] {
+    const normalizedQuery = query.trim().toLowerCase()
+
+    const filtered = sourceGames.filter((game) => {
+        if (tab === 'favorites' && !game.isFavorite) {
+            return false
+        }
+        if (!matchesGameSourceFilter(game.source, settings.sources)) {
+            return false
+        }
+        if (normalizedQuery && !game.title.toLowerCase().includes(normalizedQuery)) {
+            return false
+        }
+        return true
+    })
+
+    return [...filtered].sort((a, b) => compareGames(a, b, settings.sortBy))
+}
+
+function groupLibraryGames(
+    sourceGames: readonly LibraryGame[],
+    tab: LibraryTab,
+    grouping: GroupingMode
+): LibraryGamesGroups {
+    const favorites: LibraryGame[] = []
+    const others: LibraryGame[] = []
+
+    for (const game of sourceGames) {
+        if (game.isFavorite) {
+            favorites.push(game)
+        } else {
+            others.push(game)
+        }
+    }
+
+    const shouldSeparateFavorites =
+        tab === 'all' &&
+        grouping === 'separate-favorites' &&
+        favorites.length > 0
+
+    return {
+        shouldSeparateFavorites,
+        favorites,
+        others,
+    }
+}
+
+const { filterSettings, searchQuery, activeTab } = useLibraryFilters()
+
+const gamesCount = computed(() => games.value.length)
+const favoritesCount = computed(() =>
+    games.value.filter((game) => game.isFavorite).length
+)
+const filteredGames = computed<LibraryGame[]>(() =>
+    filterAndSortGames(games.value, activeTab.value, searchQuery.value, filterSettings.value)
+)
+const groupedGames = computed<LibraryGamesGroups>(() =>
+    groupLibraryGames(filteredGames.value, activeTab.value, filterSettings.value.grouping)
+)
 
 export function useGames() {
     const toggleFavorite = (gameId: string) => {
@@ -151,15 +234,12 @@ export function useGames() {
         return games.value.find((game) => game.id === id || game.id === decodedId)
     }
 
-    const gamesCount = computed(() => games.value.length)
-    const favoritesCount = computed(() =>
-        games.value.filter((game) => Boolean(game.isFavorite)).length
-    )
-
     return {
         games,
         gamesCount,
         favoritesCount,
+        filteredGames,
+        groupedGames,
         isLoading,
         error,
         fetchGames,

@@ -51,7 +51,9 @@ pub async fn get_library_games() -> Result<Vec<Game>, String> {
                         }
                     }
                 }
-                Err(e) => eprintln!("❌ Не удалось прочитать папку библиотеки: {}", e),
+                Err(e) => {
+                    return Err(format!("Не удалось прочитать папку библиотеки: {}", e));
+                }
             }
         }
     }

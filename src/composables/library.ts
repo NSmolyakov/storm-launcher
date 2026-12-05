@@ -4,10 +4,13 @@ import {
     DEFAULT_LIBRARY_PERSONALIZATION,
     type LibraryFilterSettings,
     type LibraryPersonalizationSettings,
+    type LibraryTab,
 } from '@/types/library'
 
 const isFiltersDrawerOpen = ref(false)
 const isPersonalizationDrawerOpen = ref(false)
+const searchQuery = ref('')
+const activeTab = ref<LibraryTab>('all')
 
 const filterSettings = ref<LibraryFilterSettings>({
     ...DEFAULT_LIBRARY_FILTERS,
@@ -37,6 +40,8 @@ export function useLibraryFilters() {
     return {
         isFiltersDrawerOpen,
         filterSettings,
+        searchQuery,
+        activeTab,
         openFiltersDrawer,
         closeFiltersDrawer,
         resetFilters,

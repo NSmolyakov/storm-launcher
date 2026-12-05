@@ -1,13 +1,12 @@
 use crate::models::Game;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Deserialize)]
 struct HeroicInstalledFile {
-    #[serde(default)]
     installed: Vec<HeroicInstalledItem>,
 }
 
@@ -46,12 +45,27 @@ struct GogLibraryGame {
 }
 
 fn heroic_config_roots() -> Vec<PathBuf> {
+    let Some(home_path) = dirs::home_dir() else {
+        return Vec::new();
+    };
+
+    let candidates = [
+        home_path.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
+        home_path.join(".config/heroic"),
+    ];
+
     let mut roots = Vec::new();
-    if let Ok(home) = std::env::var("HOME") {
-        let home_path = PathBuf::from(home);
-        roots.push(home_path.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"));
-        roots.push(home_path.join(".config/heroic"));
+    let mut seen = HashSet::new();
+
+    for path in candidates {
+        if path.exists() {
+            let canonical = fs::canonicalize(&path).unwrap_or(path);
+            if seen.insert(canonical.clone()) {
+                roots.push(canonical);
+            }
+        }
     }
+
     roots
 }
 
@@ -127,11 +141,33 @@ fn resolve_heroic_cover(heroic_root: &Path, meta: Option<&GogLibraryGame>) -> Op
         .map(ToOwned::to_owned)
 }
 
+fn parse_installed_items(content: &str) -> Result<Vec<HeroicInstalledItem>, serde_json::Error> {
+    if let Ok(data) = serde_json::from_str::<HeroicInstalledFile>(content) {
+        return Ok(data.installed);
+    }
+
+    if let Ok(map) = serde_json::from_str::<HashMap<String, HeroicInstalledItem>>(content) {
+        let items = map
+            .into_iter()
+            .map(|(key, mut item)| {
+                if item.app_name.trim().is_empty() {
+                    item.app_name = key;
+                }
+                item
+            })
+            .collect();
+        return Ok(items);
+    }
+
+    serde_json::from_str::<Vec<HeroicInstalledItem>>(content)
+}
+
 fn parse_installed_json(
     json_path: &Path,
     heroic_root: &Path,
     store_label: &str,
     gog_meta: &HashMap<String, GogLibraryGame>,
+    seen_ids: &mut HashSet<String>,
     out: &mut Vec<Game>,
 ) {
     if !json_path.exists() {
@@ -143,7 +179,7 @@ fn parse_installed_json(
         return;
     };
 
-    let parsed = match serde_json::from_str::<HeroicInstalledFile>(&content) {
+    let items = match parse_installed_items(&content) {
         Ok(data) => data,
         Err(err) => {
             eprintln!("[heroic] failed to parse {:?}: {}", json_path, err);
@@ -151,7 +187,7 @@ fn parse_installed_json(
         }
     };
 
-    for item in parsed.installed {
+    for item in items {
         let install_path = item.install_path.trim();
         if item.is_dlc || install_path.is_empty() {
             continue;
@@ -189,8 +225,13 @@ fn parse_installed_json(
                 .into_owned()
         };
 
+        let id = format!("heroic_{}_{}", store_label, app_name);
+        if !app_name.is_empty() && !seen_ids.insert(id.clone()) {
+            continue;
+        }
+
         out.push(Game {
-            id: format!("heroic_{}_{}", store_label, app_name),
+            id,
             title,
             executable_path,
             installed: true,
@@ -210,12 +251,9 @@ fn parse_installed_json(
 #[tauri::command]
 pub async fn get_heroic_games() -> Result<Vec<Game>, String> {
     let mut games = Vec::new();
+    let mut seen_ids = HashSet::new();
 
     for root in heroic_config_roots() {
-        if !root.exists() {
-            continue;
-        }
-
         let gog_meta = load_gog_meta(&root.join("store_cache"));
 
         parse_installed_json(
@@ -223,6 +261,7 @@ pub async fn get_heroic_games() -> Result<Vec<Game>, String> {
             &root,
             "gog",
             &gog_meta,
+            &mut seen_ids,
             &mut games,
         );
         parse_installed_json(
@@ -230,6 +269,7 @@ pub async fn get_heroic_games() -> Result<Vec<Game>, String> {
             &root,
             "epic",
             &gog_meta,
+            &mut seen_ids,
             &mut games,
         );
     }

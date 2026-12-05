@@ -17,6 +17,13 @@ export interface LibraryGame extends Game {
 export type GroupingMode = 'separate-favorites' | 'flat'
 export type SortBy = 'title' | 'playtime' | 'added'
 export type GameSourceFilter = 'steam' | 'epic' | 'heroic' | 'local'
+export type LibraryTab = 'all' | 'favorites'
+
+export interface LibraryGamesGroups {
+    shouldSeparateFavorites: boolean
+    favorites: LibraryGame[]
+    others: LibraryGame[]
+}
 
 export type CardSizeMode = 'default' | 'large'
 

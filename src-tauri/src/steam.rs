@@ -75,8 +75,11 @@ fn get_steam_library_paths(steam_root: &Path) -> Vec<PathBuf> {
             if let Some((key, val)) = parse_kv_line(line) {
                 if key == "path" {
                     let lib_path = PathBuf::from(val);
-                    if lib_path.exists() && !paths.contains(&lib_path) {
-                        paths.push(lib_path);
+                    if lib_path.exists() {
+                        let canonical_lib = fs::canonicalize(&lib_path).unwrap_or(lib_path);
+                        if !paths.contains(&canonical_lib) {
+                            paths.push(canonical_lib);
+                        }
                     }
                 }
             }
