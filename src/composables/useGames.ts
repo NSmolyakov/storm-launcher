@@ -1,6 +1,8 @@
 import { ref, computed } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 
+const FAVORITES_STORAGE_KEY = 'storm_favorite_game_ids'
+
 export interface Game {
     id: string
     title: string
@@ -11,6 +13,7 @@ export interface Game {
     externalId?: string
     size?: number
     lastPlayed?: number
+    isFavorite?: boolean
 }
 
 const games = ref<Game[]>([])
@@ -18,15 +21,57 @@ const isLoading = ref(false)
 const error = ref<string | null>(null)
 let inflightPromise: Promise<Game[]> | null = null
 
+function loadFavoriteIds(): Set<string> {
+    try {
+        const raw = localStorage.getItem(FAVORITES_STORAGE_KEY)
+        if (!raw) return new Set()
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === 'string')) : new Set()
+    } catch {
+        return new Set()
+    }
+}
+
+function saveFavoriteIds(ids: Set<string>) {
+    try {
+        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...ids]))
+    } catch (err) {
+        console.error('Не удалось сохранить список избранного:', err)
+    }
+}
+
+const favoriteIds = ref<Set<string>>(loadFavoriteIds())
+
 function normalizeGame(game: Game, fallbackSource: string): Game {
     return {
         ...game,
         source: game.source ?? fallbackSource,
         cover: game.cover ?? null,
+        isFavorite: favoriteIds.value.has(game.id),
     }
 }
 
 export function useGames() {
+    const toggleFavorite = (gameId: string) => {
+        if (!gameId) return
+        const next = new Set(favoriteIds.value)
+        if (next.has(gameId)) {
+            next.delete(gameId)
+        } else {
+            next.add(gameId)
+        }
+        favoriteIds.value = next
+        saveFavoriteIds(next)
+
+        games.value = games.value.map((game) =>
+            game.id === gameId ? { ...game, isFavorite: next.has(game.id) } : game
+        )
+    }
+
+    const isFavorite = (gameId: string): boolean => {
+        return favoriteIds.value.has(gameId)
+    }
+
     const fetchGames = async (force = false): Promise<Game[]> => {
         if (!force && games.value.length > 0) {
             return games.value
@@ -117,13 +162,19 @@ export function useGames() {
     }
 
     const gamesCount = computed(() => games.value.length)
+    const favoritesCount = computed(() =>
+        games.value.filter((game) => Boolean(game.isFavorite)).length
+    )
 
     return {
         games,
         gamesCount,
+        favoritesCount,
         isLoading,
         error,
         fetchGames,
         getGameById,
+        toggleFavorite,
+        isFavorite,
     }
 }

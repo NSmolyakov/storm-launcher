@@ -12,7 +12,7 @@ import GameSettingsDrawer, {
 
 const route = useRoute()
 const router = useRouter()
-const { games, isLoading, fetchGames, getGameById } = useGames()
+const { games, isLoading, fetchGames, getGameById,toggleFavorite } = useGames()
 
 // Состояние запуска игры
 const isLaunching = ref(false)
@@ -31,6 +31,7 @@ const gameId = computed(() => {
   if (Array.isArray(param)) return param[0] ?? ''
   return typeof param === 'string' ? param : ''
 })
+
 
 // Сбрасываем локальные настройки и ошибки запуска при переходе на другую игру
 watch(gameId, () => {
@@ -61,7 +62,7 @@ const game = computed(() => {
     // Временные / дефолтные поля до расширения модели в Rust
     playTime: '0 часов',
     lastPlayed: 'Не запускалась',
-    isFavorite: false,
+    isFavorite: Boolean(base?.isFavorite),
     isolationPath: base?.executable_path || 'Не указан',
     protonVersion: customProtonVersion.value ?? 'Proton Cachy OS latest',
     launchParams: customLaunchParams.value ?? 'Отсутствуют',
@@ -89,6 +90,11 @@ function handleSaveGameSettings(payload: {
 }) {
   customProtonVersion.value = payload.protonVersion
   customLaunchParams.value = payload.launchParams
+}
+
+function handleToggleFavorite() {
+  if (!game.value.id) return
+  toggleFavorite(game.value.id)
 }
 
 async function handlePlay() {
@@ -224,9 +230,13 @@ onMounted(() => {
 
           <!-- Второстепенные действия -->
           <div class="game-sub-actions">
-            <button type="button" class="text-action-btn text-body-medium">
+            <button
+                type="button"
+                class="text-action-btn text-body-medium"
+                @click="handleToggleFavorite"
+            >
               <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
-              Добавить в избранное
+              {{ game.isFavorite ? 'В избранном' : 'Добавить в избранное' }}
             </button>
 
             <template v-if="isStormManaged">

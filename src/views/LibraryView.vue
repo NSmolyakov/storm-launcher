@@ -11,10 +11,10 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
 import { useLibraryFilters } from '@/composables/library'
 import type { DropdownOption } from '@/types/dropdown'
-import LibraryPersonalizationDrawer from "@/components/overlays/LibraryPersonalizationDrawer.vue";
+import LibraryPersonalizationDrawer from '@/components/overlays/LibraryPersonalizationDrawer.vue'
 
 const router = useRouter()
-const { games, gamesCount, fetchGames } = useGames()
+const { games, gamesCount, favoritesCount, fetchGames } = useGames()
 const { filterSettings } = useLibraryFilters()
 
 const searchQuery = ref('')
@@ -28,15 +28,18 @@ const sortOptions: DropdownOption[] = [
   { label: 'Размер', value: 'size' },
 ]
 
-const tabs = [
+const tabs = ref([
   { value: 'all', label: 'Все', badge: 0 },
   { value: 'favorites', label: 'Избранное', badge: 0 },
-]
+])
 
-// Синхронизируем счётчик первой вкладки с общим состоянием библиотеки
+// Синхронизируем счётчики вкладок с общим состоянием библиотеки
 watchEffect(() => {
-  if (tabs[0]) {
-    tabs[0].badge = gamesCount.value
+  if (tabs.value[0]) {
+    tabs.value[0].badge = gamesCount.value
+  }
+  if (tabs.value[1]) {
+    tabs.value[1].badge = favoritesCount.value
   }
 })
 
@@ -54,7 +57,7 @@ const filteredGames = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
 
   const filtered = games.value.filter((game) => {
-    if (activeTab.value === 'favorites' && !(game as { isFavorite?: boolean }).isFavorite) {
+    if (activeTab.value === 'favorites' && !game.isFavorite) {
       return false
     }
     if (!matchesSource(game.source)) {
@@ -77,6 +80,22 @@ const filteredGames = computed(() => {
     return a.title.localeCompare(b.title)
   })
 })
+
+const shouldSeparateFavorites = computed(() => {
+  return (
+      activeTab.value === 'all' &&
+      filterSettings.value.grouping === 'separate-favorites' &&
+      filteredGames.value.some((game) => Boolean(game.isFavorite))
+  )
+})
+
+const favoriteGames = computed(() =>
+    filteredGames.value.filter((game) => Boolean(game.isFavorite))
+)
+
+const otherGames = computed(() =>
+    filteredGames.value.filter((game) => !game.isFavorite)
+)
 
 const handleGameClick = (id: string) => {
   router.push({
@@ -115,16 +134,52 @@ onMounted(() => {
   </Teleport>
 
   <div class="library-view">
-    <div v-if="filteredGames.length > 0" class="games-grid">
-      <GameCard
-          v-for="game in filteredGames"
-          :key="game.id"
-          :title="game.title"
-          :cover="game.cover"
-          :source="game.source"
-          @click="handleGameClick(game.id)"
-      />
-    </div>
+    <template v-if="filteredGames.length > 0">
+      <template v-if="shouldSeparateFavorites">
+        <section v-if="favoriteGames.length > 0" class="library-group">
+          <h3 class="library-group-title">
+            Избранное ({{ favoriteGames.length }})
+          </h3>
+          <div class="games-grid">
+            <GameCard
+                v-for="game in favoriteGames"
+                :key="game.id"
+                :title="game.title"
+                :cover="game.cover"
+                :source="game.source"
+                @click="handleGameClick(game.id)"
+            />
+          </div>
+        </section>
+
+        <section v-if="otherGames.length > 0" class="library-group">
+          <h3 class="library-group-title">
+            Без категории ({{ otherGames.length }})
+          </h3>
+          <div class="games-grid">
+            <GameCard
+                v-for="game in otherGames"
+                :key="game.id"
+                :title="game.title"
+                :cover="game.cover"
+                :source="game.source"
+                @click="handleGameClick(game.id)"
+            />
+          </div>
+        </section>
+      </template>
+
+      <div v-else class="games-grid">
+        <GameCard
+            v-for="game in filteredGames"
+            :key="game.id"
+            :title="game.title"
+            :cover="game.cover"
+            :source="game.source"
+            @click="handleGameClick(game.id)"
+        />
+      </div>
+    </template>
 
     <BaseDropZone v-if="games.length === 0" @drop-file="handleFileDrop">
       <div class="empty-state-content">
@@ -146,10 +201,10 @@ onMounted(() => {
     </BaseDropZone>
 
     <LibraryFiltersDrawer />
-    <LibraryPersonalizationDrawer/>
-      <!-- Размер карточек, метки, кнопка при наведении -->
+    <LibraryPersonalizationDrawer />
   </div>
 </template>
+
 
 <style scoped>
 .library-headbar-controls {
@@ -172,7 +227,21 @@ onMounted(() => {
   overflow-y: auto;
   box-sizing: border-box;
   scrollbar-width: none;
+  gap:32px;
 }
+
+.library-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.library-group-title {
+  margin: 0;
+  font-weight: 500;
+  color: var(--color-text-default);
+}
+
 
 .games-grid {
   display: grid;
