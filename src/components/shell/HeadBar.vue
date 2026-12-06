@@ -67,7 +67,7 @@ const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistory()
   align-items: center;
   gap: 8px;
   height: 48px;
-  padding: 0 6px;
+  padding: 0;
   background-color: var(--color-surface-soft);
   border-radius: var(--radius-default);
   -webkit-app-region: no-drag;
@@ -78,8 +78,8 @@ const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistory()
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 36px;
+  width: 40px;
+  height: 48px;
   background: transparent;
   border: none;
   border-radius: var(--radius-default);
