@@ -23,12 +23,43 @@ pub struct Game {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CompatibilityLayerSource {
+    Storm,
+    Steam,
+    Heroic,
+    System,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct CompatibilityLayer {
     pub id: String,
     pub name: String,
     pub info: String,
+    pub path: String,
+    pub source: CompatibilityLayerSource,
     pub is_default: bool,
+    pub installed: bool,
+    pub removable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteCompatibilityLayer {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub family: String,
+    pub published_at: String,
+    pub date_label: String,
+    pub download_url: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub size_label: String,
     pub installed: bool,
 }

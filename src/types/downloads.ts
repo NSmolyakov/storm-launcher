@@ -13,6 +13,11 @@ export interface DownloadItem {
   kind: DownloadKind
   targetPath?: string
   error?: string
+  url?: string
+  fileName?: string
+  sizeBytes?: number
+  version?: string
+  family?: string
 }
 
 export interface EnqueueDownloadInput {
@@ -24,4 +29,29 @@ export interface EnqueueDownloadInput {
   progress?: number
   kind: DownloadKind
   targetPath?: string
+  url?: string
+  fileName?: string
+  sizeBytes?: number
+  version?: string
+  family?: string
+}
+
+export interface DownloadProgressPayload {
+  id: string
+  progress: number
+  status: DownloadStatus
+}
+
+export interface DownloadCompletedPayload {
+  id: string
+  progress: number
+  status: DownloadStatus
+  targetPath?: string
+}
+
+export interface DownloadErrorPayload {
+  id: string
+  progress: number
+  status: DownloadStatus
+  error: string
 }
