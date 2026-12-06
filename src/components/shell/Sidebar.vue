@@ -2,7 +2,10 @@
 import { ref } from 'vue'
 import BaseButton from '../ui/BaseButton.vue'
 import NavItem from "./NavItem.vue";
+import { useDownloads } from '@/composables/useDownloads'
+
 const totalGames = ref(22)
+const { totalPendingCount } = useDownloads()
 
 const emit = defineEmits<{
   (e: 'open-add-game'): void
@@ -33,6 +36,7 @@ const emit = defineEmits<{
           to="/downloads"
           label="Загрузки"
           icon-name="Download"
+          :badge-count="totalPendingCount > 0 ? totalPendingCount : undefined"
       />
       <NavItem
           to="/settings"

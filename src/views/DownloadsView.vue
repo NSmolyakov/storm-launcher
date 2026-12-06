@@ -1,66 +1,77 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import DownloadCard from '@/components/ui/DownloadCard.vue'
+import { useDownloads } from '@/composables/useDownloads'
+import pauseIcon from '@/assets/icons/stylized/Pause-Stylized.svg'
+import playIcon from '@/assets/icons/stylized/Play-Stylized.svg'
 
-// Мок-данные для активной загрузки и очереди
-const activeDownload = ref({
-  id: 1,
-  title: 'Proton CachyOS latest',
-  meta: '27.10.2026 | 1.7 GB',
-  progress: 88
-})
-
-const queuedDownloads = ref([
-  { id: 2, title: 'Proton CachyOS latest', meta: '27.10.2026 | 1.7 GB', progress: 0 },
-  { id: 3, title: 'Proton CachyOS latest', meta: '27.10.2026 | 1.7 GB', progress: 0 },
-  { id: 4, title: 'Proton CachyOS latest', meta: '27.10.2026 | 1.7 GB', progress: 0 }
-])
-
-const togglePause = () => {
-  // Логика паузы/возобновления загрузки
-  console.log('Pause/Resume clicked')
-}
+const {
+  activeDownload,
+  queuedDownloads,
+  totalPendingCount,
+  isPaused,
+  togglePauseAll,
+} = useDownloads()
 </script>
 
 <template>
   <div class="downloads-view">
-    <!-- Заголовок страницы -->
-    <h1>Загрузки</h1>
-    <div class="section-header">
-      <button class="action-control-btn" @click="togglePause">
-       <img src="@/assets/icons/stylized/Pause-Stylized.svg" alt="Pause"/>
-        Приостановить загрузку
-      </button>
+    <div v-if="totalPendingCount === 0" class="downloads-empty">
+      <img
+        class="downloads-empty-icon"
+        src="@/assets/icons/stylized/Download-Stylized.svg"
+        alt=""
+      />
+      <p class="downloads-empty-text">Нет активных загрузок</p>
     </div>
 
-    <!-- Активная загрузка -->
-    <div class="downloads-section">
-
-      <h3 class="section-label">В процессе</h3>
-
-      <div class="downloads-list">
-        <DownloadCard
-            :title="activeDownload.title"
-            :meta="activeDownload.meta"
-            :progress="activeDownload.progress"
-        />
+    <template v-else>
+      <!-- Заголовок страницы -->
+      <h1>Загрузки</h1>
+      <div class="section-header">
+        <button type="button" class="action-control-btn" @click="togglePauseAll">
+          <img
+            class="action-control-icon"
+            :src="isPaused ? playIcon : pauseIcon"
+            :alt="isPaused ? 'Возобновить' : 'Пауза'"
+          />
+          {{ isPaused ? 'Возобновить загрузку' : 'Приостановить загрузку' }}
+        </button>
       </div>
-    </div>
 
-    <!-- Очередь загрузок -->
-    <div class="downloads-section">
-      <h3 class="section-label">Очередь ({{ queuedDownloads.length }})</h3>
+      <!-- Активная загрузка -->
+      <section v-if="activeDownload" class="downloads-section">
+        <h3 class="section-label">В процессе</h3>
 
-      <div class="downloads-list">
-        <DownloadCard
+        <div class="downloads-list">
+          <DownloadCard
+            :title="activeDownload.title"
+            :date="activeDownload.date"
+            :subtitle="activeDownload.subtitle"
+            :size-label="activeDownload.sizeLabel"
+            :progress="activeDownload.progress"
+            :status="activeDownload.status"
+          />
+        </div>
+      </section>
+
+      <!-- Очередь загрузок -->
+      <section v-if="queuedDownloads.length > 0" class="downloads-section">
+        <h3 class="section-label">Очередь ({{ queuedDownloads.length }})</h3>
+
+        <div class="downloads-list">
+          <DownloadCard
             v-for="item in queuedDownloads"
             :key="item.id"
             :title="item.title"
-            :meta="item.meta"
+            :date="item.date"
+            :subtitle="item.subtitle"
+            :size-label="item.sizeLabel"
             :progress="item.progress"
-        />
-      </div>
-    </div>
+            :status="item.status"
+          />
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -75,11 +86,34 @@ const togglePause = () => {
   gap: 24px;
 }
 
+.downloads-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  user-select: none;
+}
+
+.downloads-empty-icon {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.downloads-empty-text {
+  font-size: var(--font-size-body-large);
+  line-height: var(--line-height-body-large);
+  color: var(--color-text-default);
+}
+
 .downloads-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top:16px;
+  padding-top: 16px;
 }
 
 .section-header {
@@ -87,7 +121,7 @@ const togglePause = () => {
   align-items: center;
 }
 
-/* Кнопка управления загрузкой (Приостановить) */
+/* Кнопка управления загрузкой (Приостановить / Возобновить) */
 .action-control-btn {
   display: inline-flex;
   align-items: center;
@@ -97,13 +131,20 @@ const togglePause = () => {
   padding: 0;
   color: var(--color-text-default);
   font-size: var(--font-size-body-medium);
+  line-height: var(--line-height-body-medium);
   font-family: inherit;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: opacity 0.15s ease;
 }
 
 .action-control-btn:hover {
-  color: var(--color-text-default);
+  opacity: 0.85;
+}
+
+.action-control-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .section-label {
