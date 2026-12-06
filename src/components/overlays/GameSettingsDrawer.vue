@@ -4,26 +4,29 @@ import BaseDrawer from '@/components/ui/BaseDrawer.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import type { CompatibilityLayer } from '@/types/compatibility'
 import type { DropdownOption } from '@/types/dropdown'
 
 export type GameSettingsFocusField = 'proton' | 'launch-params' | null
 
 const props = withDefaults(
-    defineProps<{
-      open: boolean
-      gameId?: string
-      gameTitle?: string
-      protonVersion?: string
-      launchParams?: string
-      focusField?: GameSettingsFocusField
-    }>(),
-    {
-      gameId: '',
-      gameTitle: '',
-      protonVersion: 'Proton Cachy OS latest',
-      launchParams: 'Отсутствуют',
-      focusField: null,
-    }
+  defineProps<{
+    open: boolean
+    gameId?: string
+    gameTitle?: string
+    protonVersion?: string
+    launchParams?: string
+    compatibilityLayers?: CompatibilityLayer[]
+    focusField?: GameSettingsFocusField
+  }>(),
+  {
+    gameId: '',
+    gameTitle: '',
+    protonVersion: '',
+    launchParams: 'Отсутствуют',
+    compatibilityLayers: () => [],
+    focusField: null,
+  }
 )
 
 const emit = defineEmits<{
@@ -31,11 +34,19 @@ const emit = defineEmits<{
   (e: 'save', payload: { protonVersion: string; launchParams: string }): void
 }>()
 
-const protonOptions: DropdownOption[] = [
-  { label: 'Proton Cachy OS latest', value: 'Proton Cachy OS latest' },
-  { label: 'Proton Experimental', value: 'Proton Experimental' },
-  { label: 'GE-Proton (latest)', value: 'GE-Proton (latest)' },
-]
+const protonOptions = computed<DropdownOption[]>(() => {
+  const options: DropdownOption[] = props.compatibilityLayers.map((layer) => ({
+    label: layer.isDefault ? `${layer.name} (По умолчанию)` : layer.name,
+    value: layer.id,
+  }))
+
+  const current = props.protonVersion.trim()
+  if (current && !options.some((opt) => opt.value === current)) {
+    options.unshift({ label: current, value: current })
+  }
+
+  return options
+})
 
 const draftProton = ref('')
 const draftLaunchParams = ref('')
@@ -44,23 +55,30 @@ const protonFieldRef = ref<HTMLElement | { focus?: () => void; $el?: HTMLElement
 const launchParamsFieldRef = ref<HTMLElement | { focus?: () => void; $el?: HTMLElement } | null>(null)
 
 const normalizedInitialParams = computed(() =>
-    props.launchParams === 'Отсутствуют' ? '' : props.launchParams
+  props.launchParams === 'Отсутствуют' ? '' : props.launchParams
 )
+
+const defaultLayerId = computed(() => {
+  const defaultLayer = props.compatibilityLayers.find((layer) => layer.isDefault)
+  return defaultLayer?.id ?? props.compatibilityLayers[0]?.id ?? ''
+})
+
+const initialLayerId = computed(() => props.protonVersion || defaultLayerId.value)
 
 const isDirty = computed(() => {
   return (
-      draftProton.value !== props.protonVersion ||
-      draftLaunchParams.value.trim() !== normalizedInitialParams.value.trim()
+    draftProton.value !== initialLayerId.value ||
+    draftLaunchParams.value.trim() !== normalizedInitialParams.value.trim()
   )
 })
 
 function syncDraftFromProps() {
-  draftProton.value = props.protonVersion || 'Proton Cachy OS latest'
+  draftProton.value = initialLayerId.value
   draftLaunchParams.value = normalizedInitialParams.value
 }
 
 function focusTargetElement(
-    target: HTMLElement | { focus?: () => void; $el?: HTMLElement } | null
+  target: HTMLElement | { focus?: () => void; $el?: HTMLElement } | null
 ) {
   if (!target) return
 
@@ -71,7 +89,7 @@ function focusTargetElement(
 
   const root = (target as { $el?: HTMLElement }).$el ?? (target as HTMLElement)
   const focusable = root?.querySelector<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
   )
   focusable?.focus()
 }
@@ -91,22 +109,22 @@ async function applyRequestedFocus() {
 }
 
 watch(
-    () => props.open,
-    (isOpen) => {
-      if (isOpen) {
-        syncDraftFromProps()
-        void applyRequestedFocus()
-      }
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      syncDraftFromProps()
+      void applyRequestedFocus()
     }
+  }
 )
 
 watch(
-    () => props.focusField,
-    () => {
-      if (props.open) {
-        void applyRequestedFocus()
-      }
+  () => props.focusField,
+  () => {
+    if (props.open) {
+      void applyRequestedFocus()
     }
+  }
 )
 
 function handleSave() {
@@ -120,37 +138,37 @@ function handleSave() {
 
 <template>
   <BaseDrawer
-      :open="props.open"
-      title="Настройки игры"
-      @update:open="emit('update:open', $event)"
+    :open="props.open"
+    title="Настройки игры"
+    @update:open="emit('update:open', $event)"
   >
     <div class="game-settings-drawer">
       <div class="game-settings-fields">
         <div ref="protonFieldRef" class="settings-field">
           <label class="settings-label text-body-medium">Слой совместимости</label>
           <BaseSelect
-              v-model="draftProton"
-              :options="protonOptions"
-              placeholder="Выберите слой совместимости"
+            v-model="draftProton"
+            :options="protonOptions"
+            placeholder="Выберите слой совместимости"
           />
         </div>
 
         <div ref="launchParamsFieldRef" class="settings-field">
           <label class="settings-label text-body-medium">Параметры запуска</label>
           <BaseInput
-              v-model="draftLaunchParams"
-              placeholder="Параметры запуска"
+            v-model="draftLaunchParams"
+            placeholder="Параметры запуска"
           />
         </div>
       </div>
 
       <div class="game-settings-footer">
         <BaseButton
-            variant="primary"
-            size="lg"
-            block
-            :disabled="!isDirty"
-            @click="handleSave"
+          variant="primary"
+          size="lg"
+          block
+          :disabled="!isDirty"
+          @click="handleSave"
         >
           Сохранить изменения
         </BaseButton>
@@ -188,5 +206,4 @@ function handleSave() {
   margin-top: auto;
   padding-top: 16px;
 }
-
 </style>

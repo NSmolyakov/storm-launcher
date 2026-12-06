@@ -1,30 +1,75 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { invoke } from '@tauri-apps/api/core'
-import { useGames } from '../composables/useGames'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { useGames, type LibraryGame } from '@/composables/useGames'
+import { useDownloads } from '@/composables/useDownloads'
 import { resolveGameSource } from '@/utils/gameSource'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import GameCover from '@/components/ui/GameCover.vue'
 import GameSettingsDrawer, {
   type GameSettingsFocusField,
 } from '@/components/overlays/GameSettingsDrawer.vue'
+import type { CompatibilityLayer } from '@/types/compatibility'
+import type { DownloadItem } from '@/types/downloads'
+
+interface LaunchStepDisplay {
+  title: string
+  subtitle: string
+  progress: number
+}
+
+interface LaunchProgressPayload {
+  gameId: string
+  stage: string
+  progress: number
+  title: string
+  subtitle: string
+  nextStep?: LaunchStepDisplay | null
+}
+
+interface LaunchStartedPayload {
+  gameId: string
+  title: string
+  subtitle: string
+}
+
+interface LaunchErrorPayload {
+  gameId: string
+  stage: string
+  stepTitle: string
+  error: string
+}
 
 const route = useRoute()
 const router = useRouter()
-const { games, isLoading, fetchGames, getGameById,toggleFavorite } = useGames()
+const {
+  games,
+  isLoading,
+  fetchGames,
+  getGameById,
+  toggleFavorite,
+  updateGameSettings,
+} = useGames()
+const { downloads, completedSequence } = useDownloads()
 
-// Состояние запуска игры
+const compatibilityLayers = ref<CompatibilityLayer[]>([])
 const isLaunching = ref(false)
-const launchError = ref<string | null>(null)
+const launchError = ref<{ step?: string; message: string } | null>(null)
+const waitingDownloadId = ref<string | null>(null)
+const currentLaunchStep = ref<LaunchStepDisplay>({
+  title: 'Подготовка к запуску',
+  subtitle: '',
+  progress: 0,
+})
+const nextLaunchStep = ref<LaunchStepDisplay | null>(null)
 
-// Состояние дровера настроек игры и целевого поля фокуса
+let launchResetTimer: ReturnType<typeof setTimeout> | null = null
+const unlistenCallbacks: UnlistenFn[] = []
+
 const isGameSettingsDrawerOpen = ref(false)
 const settingsFocusField = ref<GameSettingsFocusField>(null)
-
-// Временное локальное состояние настроек для текущей игры до подключения хранения на бэкенде
-const customProtonVersion = ref<string | null>(null)
-const customLaunchParams = ref<string | null>(null)
 
 const gameId = computed(() => {
   const param = route.params.id
@@ -32,23 +77,73 @@ const gameId = computed(() => {
   return typeof param === 'string' ? param : ''
 })
 
+function clearLaunchResetTimer() {
+  if (launchResetTimer) {
+    clearTimeout(launchResetTimer)
+    launchResetTimer = null
+  }
+}
 
-// Сбрасываем локальные настройки и ошибки запуска при переходе на другую игру
-watch(gameId, () => {
-  customProtonVersion.value = null
-  customLaunchParams.value = null
+function resetLaunchState() {
+  clearLaunchResetTimer()
+  isLaunching.value = false
   launchError.value = null
+  waitingDownloadId.value = null
+  nextLaunchStep.value = null
+}
+
+watch(gameId, () => {
+  resetLaunchState()
 })
 
-// Ищем исходную игру в общем состоянии по ID из URL
 const matchedGame = computed(() => {
   if (!gameId.value) return undefined
   return getGameById(gameId.value)
 })
 
-// Объединяем реальные данные из бэкенда с временными метаданными
+function sanitizeGameId(id: string): string {
+  const cleaned = id.trim().replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+|\.+$/g, '')
+  return cleaned || 'default'
+}
+
+function getExecutableName(path: string): string {
+  const parts = path.split(/[/\\]/).filter(Boolean)
+  return parts[parts.length - 1] ?? path
+}
+
+function isWindowsGame(item: Pick<LibraryGame, 'platform' | 'executablePath'>): boolean {
+  if (item.platform?.toLowerCase() === 'windows') return true
+  return /\.(exe|msi|bat)$/i.test(item.executablePath.trim())
+}
+
+const defaultCompatibilityLayer = computed<CompatibilityLayer | null>(() => {
+  return (
+    compatibilityLayers.value.find((layer) => layer.isDefault) ??
+    compatibilityLayers.value[0] ??
+    null
+  )
+})
+
+const selectedCompatibilityLayer = computed<CompatibilityLayer | null>(() => {
+  const configured = matchedGame.value?.compatibilityLayer?.trim()
+  if (configured) {
+    const matched = compatibilityLayers.value.find(
+      (layer) => layer.id === configured || layer.name === configured
+    )
+    if (matched) return matched
+  }
+  return defaultCompatibilityLayer.value
+})
+
 const game = computed(() => {
   const base = matchedGame.value
+  const windowsGame = base ? isWindowsGame(base) : false
+  const prefixSubpath = `StormLauncher/Prefixes/${sanitizeGameId(base?.id ?? gameId.value)}`
+  const configuredLayer = base?.compatibilityLayer?.trim()
+  const resolvedLayerName =
+    selectedCompatibilityLayer.value?.name ??
+    (configuredLayer || 'Не выбран')
+  const rawArgs = base?.launchArgs?.trim()
 
   return {
     id: base?.id ?? gameId.value,
@@ -58,26 +153,43 @@ const game = computed(() => {
     externalId: base?.externalId ?? null,
     installed: base?.installed ?? true,
     source: base?.source ?? null,
-
-    // Временные / дефолтные поля до расширения модели в Rust
+    isWindows: windowsGame,
+    prefixDisplayPath: prefixSubpath,
     playTime: '0 часов',
     lastPlayed: 'Не запускалась',
     isFavorite: Boolean(base?.isFavorite),
-    isolationPath: base?.executablePath || 'Не указан',
-    protonVersion: customProtonVersion.value ?? base?.compatibilityLayer ?? 'Proton Cachy OS latest',
-    launchParams: customLaunchParams.value ?? 'Отсутствуют',
+    isolationPath: windowsGame
+      ? `~/Storm Launcher/Prefixes/${sanitizeGameId(base?.id ?? gameId.value)}`
+      : base?.executablePath || 'Не указан',
+    protonVersion: resolvedLayerName,
+    protonLayerId: selectedCompatibilityLayer.value?.id ?? configuredLayer ?? '',
+    launchParams: rawArgs || 'Отсутствуют',
+    rawLaunchArgs: rawArgs ?? '',
     developer: 'Не указан',
     publisher: 'Не указан',
     version: '—',
     size: '—',
     description:
-        base?.description?.trim() ||
-        (base ? `Игра из библиотеки (${base.executablePath}).` : 'Информация об игре отсутствует.'),
+      base?.description?.trim() ||
+      (base ? `Игра из библиотеки (${base.executablePath}).` : 'Информация об игре отсутствует.'),
   }
 })
 
 const sourceInfo = computed(() => resolveGameSource(game.value.source))
 const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
+
+function formatPercent(value: number): string {
+  const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
+  return `${String(Math.round(clamped)).padStart(2, '0')}%`
+}
+
+async function fetchCompatibilityLayers() {
+  try {
+    compatibilityLayers.value = await invoke<CompatibilityLayer[]>('get_compatibility_layers')
+  } catch (err) {
+    console.error('Не удалось загрузить список слоёв совместимости:', err)
+  }
+}
 
 function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
   settingsFocusField.value = focusField
@@ -88,8 +200,12 @@ function handleSaveGameSettings(payload: {
   protonVersion: string
   launchParams: string
 }) {
-  customProtonVersion.value = payload.protonVersion
-  customLaunchParams.value = payload.launchParams
+  if (!game.value.id) return
+  const normalizedArgs = payload.launchParams === 'Отсутствуют' ? '' : payload.launchParams.trim()
+  updateGameSettings(game.value.id, {
+    compatibilityLayer: payload.protonVersion,
+    launchArgs: normalizedArgs,
+  })
 }
 
 function handleToggleFavorite() {
@@ -97,32 +213,245 @@ function handleToggleFavorite() {
   toggleFavorite(game.value.id)
 }
 
+function findMatchingPendingDownload(targetGame: LibraryGame): DownloadItem | undefined {
+  const pending = downloads.value.filter(
+    (d) =>
+      d.kind === 'compatibility_layer' &&
+      (d.status === 'downloading' || d.status === 'paused' || d.status === 'queued')
+  )
+  if (pending.length === 0) return undefined
+
+  const configured = targetGame.compatibilityLayer?.trim().toLowerCase()
+  if (configured) {
+    const matched = pending.find(
+      (d) =>
+        d.id.toLowerCase() === configured ||
+        (d.version && d.version.toLowerCase() === configured) ||
+        d.title.toLowerCase() === configured ||
+        configured.includes(d.version?.toLowerCase() ?? '\0')
+    )
+    if (matched) return matched
+  }
+
+  const selected = selectedCompatibilityLayer.value
+  if (selected) {
+    const matchedBySelected = pending.find(
+      (d) =>
+        d.id === selected.id ||
+        d.title.toLowerCase() === selected.name.toLowerCase() ||
+        (d.version && selected.version && d.version.toLowerCase() === selected.version.toLowerCase())
+    )
+    if (matchedBySelected) return matchedBySelected
+  }
+
+  // Если ни одного реального Proton-слоя не установлено (только системная заглушка),
+  // но в очереди уже качается слой совместимости — дожидаемся его.
+  const hasRealLayer = compatibilityLayers.value.some((l) => l.path.trim().length > 0)
+  if (!hasRealLayer && isWindowsGame(targetGame)) {
+    return pending[0]
+  }
+
+  return undefined
+}
+
+async function invokeLaunchBackend(
+  targetGame: LibraryGame,
+  layer: CompatibilityLayer | null
+) {
+  const exeName = getExecutableName(targetGame.executablePath)
+  const windowsGame = isWindowsGame(targetGame)
+  currentLaunchStep.value = {
+    title: windowsGame ? 'Подготовка изолированной среды' : 'Запуск исполняемого файла',
+    subtitle: windowsGame
+      ? layer?.name ?? 'Proton'
+      : exeName || targetGame.title,
+    progress: 0,
+  }
+  nextLaunchStep.value = windowsGame
+    ? {
+        title: 'Запуск исполняемого файла',
+        subtitle: exeName,
+        progress: 0,
+      }
+    : null
+
+  try {
+    await invoke('launch_game', {
+      game: targetGame,
+      compatibilityLayer: layer,
+      launchArgs: targetGame.launchArgs?.trim() || null,
+    })
+
+    clearLaunchResetTimer()
+    launchResetTimer = setTimeout(() => {
+      isLaunching.value = false
+      nextLaunchStep.value = null
+    }, 1000)
+  } catch (err) {
+    clearLaunchResetTimer()
+    isLaunching.value = false
+    nextLaunchStep.value = null
+    if (!launchError.value) {
+      launchError.value = {
+        step: currentLaunchStep.value.title,
+        message: typeof err === 'string' ? err : err instanceof Error ? err.message : String(err),
+      }
+    }
+  }
+}
+
 async function handlePlay() {
   const targetGame = matchedGame.value
   if (!targetGame || isLaunching.value) return
 
+  clearLaunchResetTimer()
   launchError.value = null
   isLaunching.value = true
 
-  try {
-    await invoke('launch_game', { game: targetGame })
-  } catch (err) {
-    console.error('Не удалось запустить игру:', err)
-    launchError.value = typeof err === 'string' ? err : 'Ошибка запуска игры'
-  } finally {
-    setTimeout(() => {
-      isLaunching.value = false
-    }, 1200)
+  const pendingDownload = findMatchingPendingDownload(targetGame)
+  if (pendingDownload) {
+    const exeName = getExecutableName(targetGame.executablePath)
+    const windowsGame = isWindowsGame(targetGame)
+    waitingDownloadId.value = pendingDownload.id
+    currentLaunchStep.value = {
+      title: 'Установка слоя совместимости',
+      subtitle: pendingDownload.title,
+      progress: pendingDownload.progress,
+    }
+    nextLaunchStep.value = windowsGame
+      ? {
+          title: 'Создание изолированной среды',
+          subtitle: `StormLauncher/Prefixes/${sanitizeGameId(targetGame.id)}`,
+          progress: 0,
+        }
+      : {
+          title: 'Запуск исполняемого файла',
+          subtitle: exeName,
+          progress: 0,
+        }
+    return
   }
+
+  await invokeLaunchBackend(targetGame, selectedCompatibilityLayer.value)
 }
+
+watch(
+  downloads,
+  async (list) => {
+    const activeWaitId = waitingDownloadId.value
+    if (!activeWaitId || !isLaunching.value) return
+
+    const item = list.find((entry) => entry.id === activeWaitId)
+    if (!item) {
+      waitingDownloadId.value = null
+      isLaunching.value = false
+      nextLaunchStep.value = null
+      launchError.value = {
+        step: 'Установка слоя совместимости',
+        message: 'Загрузка слоя совместимости была отменена.',
+      }
+      return
+    }
+
+    if (item.status === 'error') {
+      waitingDownloadId.value = null
+      isLaunching.value = false
+      nextLaunchStep.value = null
+      launchError.value = {
+        step: 'Установка слоя совместимости',
+        message: item.error || 'Не удалось скачать или распаковать слой совместимости.',
+      }
+      return
+    }
+
+    if (item.status === 'completed') {
+      waitingDownloadId.value = null
+      await fetchCompatibilityLayers()
+      const targetGame = matchedGame.value
+      if (!targetGame) {
+        isLaunching.value = false
+        return
+      }
+      const matchedInstalled =
+        compatibilityLayers.value.find(
+          (layer) =>
+            (item.targetPath && layer.path === item.targetPath) ||
+            (item.version && layer.version === item.version) ||
+            layer.name === item.title
+        ) ?? selectedCompatibilityLayer.value
+
+      await invokeLaunchBackend(targetGame, matchedInstalled)
+      return
+    }
+
+    currentLaunchStep.value = {
+      title: 'Установка слоя совместимости',
+      subtitle: item.title,
+      progress: item.progress,
+    }
+  },
+  { deep: true }
+)
+
+watch(completedSequence, () => {
+  void fetchCompatibilityLayers()
+})
 
 function goBackToLibrary() {
   router.push({ name: 'library' })
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (!games.value.length) {
-    fetchGames()
+    void fetchGames()
+  }
+  void fetchCompatibilityLayers()
+
+  try {
+    unlistenCallbacks.push(
+      await listen<LaunchProgressPayload>('launch-progress', (event) => {
+        if (event.payload.gameId !== game.value.id) return
+        currentLaunchStep.value = {
+          title: event.payload.title,
+          subtitle: event.payload.subtitle,
+          progress: event.payload.progress,
+        }
+        nextLaunchStep.value = event.payload.nextStep ?? null
+      }),
+      await listen<LaunchStartedPayload>('launch-started', (event) => {
+        if (event.payload.gameId !== game.value.id) return
+        currentLaunchStep.value = {
+          title: event.payload.title,
+          subtitle: event.payload.subtitle,
+          progress: 100,
+        }
+        nextLaunchStep.value = null
+        clearLaunchResetTimer()
+        launchResetTimer = setTimeout(() => {
+          isLaunching.value = false
+        }, 1000)
+      }),
+      await listen<LaunchErrorPayload>('launch-error', (event) => {
+        if (event.payload.gameId !== game.value.id) return
+        clearLaunchResetTimer()
+        waitingDownloadId.value = null
+        isLaunching.value = false
+        nextLaunchStep.value = null
+        launchError.value = {
+          step: event.payload.stepTitle,
+          message: event.payload.error,
+        }
+      })
+    )
+  } catch {
+    // Игнорируем вне среды Tauri
+  }
+})
+
+onUnmounted(() => {
+  clearLaunchResetTimer()
+  for (const unlisten of unlistenCallbacks) {
+    unlisten()
   }
 })
 </script>
@@ -144,9 +473,9 @@ onMounted(() => {
       <div class="game-hero">
         <div class="game-poster-wrapper">
           <GameCover
-              :cover="game.cover"
-              :title="game.title"
-              aspect-ratio="3 / 4"
+            :cover="game.cover"
+            :title="game.title"
+            aspect-ratio="3 / 4"
           />
         </div>
 
@@ -158,11 +487,11 @@ onMounted(() => {
             <div class="game-actions-row">
               <template v-if="!isLaunching">
                 <BaseButton
-                    variant="primary"
-                    size="lg"
-                    icon-name="Play"
-                    :disabled="!matchedGame"
-                    @click="handlePlay"
+                  variant="primary"
+                  size="lg"
+                  icon-name="Play"
+                  :disabled="!matchedGame"
+                  @click="handlePlay"
                 >
                   Играть
                 </BaseButton>
@@ -170,10 +499,10 @@ onMounted(() => {
                 <div class="game-meta-stats">
                   <div class="source-meta-block">
                     <img
-                        v-if="sourceInfo.icon"
-                        :src="sourceInfo.icon"
-                        :alt="sourceInfo.label"
-                        class="source-meta-icon"
+                      v-if="sourceInfo.icon"
+                      :src="sourceInfo.icon"
+                      :alt="sourceInfo.label"
+                      class="source-meta-icon"
                     />
                     <div class="source-meta-text">
                       <p class="text-caption stats-item-caption">Источник:</p>
@@ -200,40 +529,62 @@ onMounted(() => {
               </template>
 
               <template v-else>
-                <!-- Состояние подготовки -->
+                <!-- Состояние подготовки к запуску -->
                 <div class="launching-status-container">
                   <BaseButton variant="primary" size="lg" disabled>
                     Готовим к запуску
                   </BaseButton>
+
                   <div class="progress-block">
-                    <p class="progress-percent">88%</p>
+                    <p class="progress-percent">
+                      {{ formatPercent(currentLaunchStep.progress) }}
+                    </p>
                     <div class="progress-block-description">
-                      <p class="progress-label text-caption">Установка слоя совместимости</p>
-                      <p>{{ game.protonVersion }}</p>
+                      <p class="progress-label text-caption">{{ currentLaunchStep.title }}</p>
+                      <p class="progress-subtitle">{{ currentLaunchStep.subtitle }}</p>
                     </div>
                   </div>
-                  <span class="progress-separator">›</span>
-                  <div class="progress-block no-active">
-                    <span class="progress-percent">00%</span>
-                    <span class="progress-label">
-                      Создание изолированной среды<br>{{ game.isolationPath }}
-                    </span>
-                  </div>
+
+                  <template v-if="nextLaunchStep">
+                    <span class="progress-separator">›</span>
+                    <div class="progress-block no-active">
+                      <span class="progress-percent">
+                        {{ formatPercent(nextLaunchStep.progress) }}
+                      </span>
+                      <div class="progress-block-description">
+                        <span class="progress-label text-caption">{{ nextLaunchStep.title }}</span>
+                        <span class="progress-subtitle">{{ nextLaunchStep.subtitle }}</span>
+                      </div>
+                    </div>
+                  </template>
                 </div>
               </template>
             </div>
 
-            <p v-if="launchError" class="launch-error">
-              {{ launchError }}
-            </p>
+            <div v-if="launchError" class="launch-error-banner" role="alert">
+              <div class="launch-error-content">
+                <p v-if="launchError.step" class="launch-error-title text-caption">
+                  Ошибка на этапе «{{ launchError.step }}»
+                </p>
+                <p class="launch-error-message text-body-small">{{ launchError.message }}</p>
+              </div>
+              <button
+                type="button"
+                class="launch-error-dismiss"
+                title="Скрыть ошибку"
+                @click="launchError = null"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <!-- Второстепенные действия -->
           <div class="game-sub-actions">
             <button
-                type="button"
-                class="text-action-btn text-body-medium"
-                @click="handleToggleFavorite"
+              type="button"
+              class="text-action-btn text-body-medium"
+              @click="handleToggleFavorite"
             >
               <img src="@/assets/icons/stylized/Heart-Stylized.svg" alt="Favorites" />
               {{ game.isFavorite ? 'В избранном' : 'Добавить в избранное' }}
@@ -242,9 +593,9 @@ onMounted(() => {
             <template v-if="isStormManaged">
               <span class="separator">|</span>
               <button
-                  type="button"
-                  class="text-action-btn text-body-medium"
-                  @click="openGameSettingsDrawer(null)"
+                type="button"
+                class="text-action-btn text-body-medium"
+                @click="openGameSettingsDrawer(null)"
               >
                 <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
                 Настройки игры
@@ -264,9 +615,9 @@ onMounted(() => {
           <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
           <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
           <button
-              type="button"
-              class="link-btn"
-              @click="openGameSettingsDrawer('proton')"
+            type="button"
+            class="link-btn"
+            @click="openGameSettingsDrawer('proton')"
           >
             Изменить
           </button>
@@ -282,9 +633,9 @@ onMounted(() => {
           <h3>Дополнительные параметры запуска</h3>
           <p class="section-text">{{ game.launchParams }}</p>
           <button
-              type="button"
-              class="link-btn"
-              @click="openGameSettingsDrawer('launch-params')"
+            type="button"
+            class="link-btn"
+            @click="openGameSettingsDrawer('launch-params')"
           >
             Изменить
           </button>
@@ -311,13 +662,14 @@ onMounted(() => {
 
     <!-- Дровер настроек игры -->
     <GameSettingsDrawer
-        v-model:open="isGameSettingsDrawerOpen"
-        :game-id="game.id"
-        :game-title="game.title"
-        :proton-version="game.protonVersion"
-        :launch-params="game.launchParams"
-        :focus-field="settingsFocusField"
-        @save="handleSaveGameSettings"
+      v-model:open="isGameSettingsDrawerOpen"
+      :game-id="game.id"
+      :game-title="game.title"
+      :proton-version="game.protonLayerId"
+      :launch-params="game.launchParams"
+      :compatibility-layers="compatibilityLayers"
+      :focus-field="settingsFocusField"
+      @save="handleSaveGameSettings"
     />
   </div>
 </template>
@@ -346,14 +698,6 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-.game-poster-placeholder span {
-  color: var(--color-text-default);
-  font-weight: 700;
-  font-size: 14px;
-  text-align: center;
-  padding: 0 12px;
-}
-
 .game-hero-content {
   display: flex;
   flex-direction: column;
@@ -361,22 +705,23 @@ onMounted(() => {
   flex: 1;
 }
 
-.game-hero-wrap{
+.game-hero-wrap {
   display: flex;
   flex-direction: column;
-  gap:20px;
+  gap: 20px;
 }
 
 .game-actions-row {
   display: flex;
   align-items: center;
   gap: 32px;
+  flex-wrap: wrap;
 }
 
 .game-meta-stats {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
 }
 
 .stats-item {
@@ -385,12 +730,8 @@ onMounted(() => {
   gap: 4px;
 }
 
-.stats-item-caption{
+.stats-item-caption {
   color: var(--color-text-secondary);
-}
-
-.game-meta-stats strong {
-  color: var(--color-text-default);
 }
 
 .separator {
@@ -485,7 +826,8 @@ onMounted(() => {
 .launching-status-container {
   display: flex;
   align-items: center;
-  gap: 36px;
+  gap: 32px;
+  flex-wrap: wrap;
 }
 
 .progress-block {
@@ -501,25 +843,75 @@ onMounted(() => {
   font-size: 38px;
   line-height: 38px;
   letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
 }
 
-.progress-block-description{
+.progress-block-description {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.progress-label {
+  color: var(--color-text-secondary);
+}
+
+.progress-subtitle {
+  color: var(--color-text-default);
+  font-size: var(--font-size-body-small);
+  line-height: var(--line-height-body-small);
 }
 
 .progress-separator {
   color: var(--color-text-secondary);
+  font-size: 22px;
+  line-height: 1;
 }
 
-.no-active{
-  opacity: 32%;
+.no-active {
+  opacity: 0.32;
 }
 
-.game-meta-stats {
+.launch-error-banner {
   display: flex;
-  align-items: center;
-  gap: 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-default);
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+}
+
+.launch-error-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.launch-error-title {
+  color: #fca5a5;
+  font-weight: 500;
+}
+
+.launch-error-message {
+  color: #fecaca;
+  word-break: break-word;
+}
+
+.launch-error-dismiss {
+  background: transparent;
+  border: none;
+  color: #fca5a5;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.launch-error-dismiss:hover {
+  color: #ffffff;
 }
 
 .source-meta-block {
@@ -539,5 +931,4 @@ onMounted(() => {
   flex-direction: column;
   gap: 4px;
 }
-
 </style>

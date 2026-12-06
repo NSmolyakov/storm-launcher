@@ -246,6 +246,7 @@ fn parse_installed_json(
             cover,
             platform: None,
             compatibility_layer: None,
+            launch_args: None,
             description: None,
         });
     }

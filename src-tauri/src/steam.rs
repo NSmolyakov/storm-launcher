@@ -233,6 +233,7 @@ pub async fn get_steam_games() -> Result<Vec<Game>, String> {
                     last_played,
                     platform: None,
                     compatibility_layer: None,
+                    launch_args: None,
                     description: None,
                 });
             }

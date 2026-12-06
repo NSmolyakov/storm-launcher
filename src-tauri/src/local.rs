@@ -108,6 +108,7 @@ pub async fn get_library_games() -> Result<Vec<Game>, String> {
                                     last_played: None,
                                     platform: None,
                                     compatibility_layer: None,
+                                    launch_args: None,
                                     description: None,
                                 });
                             }

@@ -12,6 +12,7 @@ export interface Game {
     lastPlayed?: number
     platform?: GamePlatform
     compatibilityLayer?: string
+    launchArgs?: string
     description?: string
 }
 

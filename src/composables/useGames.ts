@@ -17,6 +17,12 @@ export type { Game, LibraryGame }
 
 const FAVORITES_STORAGE_KEY = 'storm_favorite_game_ids'
 const CUSTOM_GAMES_STORAGE_KEY = 'storm_custom_games'
+const GAME_SETTINGS_STORAGE_KEY = 'storm_game_launch_settings'
+
+interface StoredGameLaunchSettings {
+    compatibilityLayer?: string
+    launchArgs?: string
+}
 
 const games = ref<LibraryGame[]>([])
 const isLoading = ref(false)
@@ -74,6 +80,42 @@ function saveCustomGames(list: readonly Game[]) {
     }
 }
 
+function loadGameLaunchSettings(): Record<string, StoredGameLaunchSettings> {
+    try {
+        const raw = localStorage.getItem(GAME_SETTINGS_STORAGE_KEY)
+        if (!raw) return {}
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const result: Record<string, StoredGameLaunchSettings> = {}
+        for (const [id, entry] of Object.entries(parsed)) {
+            if (!id || !entry || typeof entry !== 'object') continue
+            const record = entry as Record<string, unknown>
+            const compatibilityLayer =
+                typeof record.compatibilityLayer === 'string' && record.compatibilityLayer.trim()
+                    ? record.compatibilityLayer.trim()
+                    : undefined
+            const launchArgs =
+                typeof record.launchArgs === 'string' && record.launchArgs.trim()
+                    ? record.launchArgs.trim()
+                    : undefined
+            if (compatibilityLayer !== undefined || launchArgs !== undefined) {
+                result[id] = { compatibilityLayer, launchArgs }
+            }
+        }
+        return result
+    } catch {
+        return {}
+    }
+}
+
+function saveGameLaunchSettings(settingsMap: Record<string, StoredGameLaunchSettings>) {
+    try {
+        localStorage.setItem(GAME_SETTINGS_STORAGE_KEY, JSON.stringify(settingsMap))
+    } catch (err) {
+        console.error('Не удалось сохранить настройки запуска игр:', err)
+    }
+}
+
 async function ensureCustomCoverScope(list: readonly Game[]) {
     const coverPaths = list
         .map((game) => game.cover)
@@ -99,12 +141,16 @@ async function ensureCustomCoverScope(list: readonly Game[]) {
 
 const favoriteIds = ref<Set<string>>(loadFavoriteIds())
 const customGames = ref<Game[]>(loadCustomGames())
+const gameLaunchSettings = ref<Record<string, StoredGameLaunchSettings>>(loadGameLaunchSettings())
 
 function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
+    const storedSettings = gameLaunchSettings.value[game.id]
     return {
         ...game,
         source: game.source ?? fallbackSource,
         cover: game.cover ?? null,
+        compatibilityLayer: storedSettings?.compatibilityLayer ?? game.compatibilityLayer,
+        launchArgs: storedSettings?.launchArgs ?? game.launchArgs,
         isFavorite: favoriteIds.value.has(game.id),
     }
 }
@@ -326,9 +372,74 @@ export function useGames() {
             saveFavoriteIds(nextFavorites)
         }
 
+        if (newGame.compatibilityLayer) {
+            const nextSettings = {
+                ...gameLaunchSettings.value,
+                [id]: {
+                    ...gameLaunchSettings.value[id],
+                    compatibilityLayer: newGame.compatibilityLayer,
+                },
+            }
+            gameLaunchSettings.value = nextSettings
+            saveGameLaunchSettings(nextSettings)
+        }
+
         const normalized = normalizeGame(newGame, 'local')
         games.value = [normalized, ...games.value]
         return normalized
+    }
+
+    const updateGameSettings = (
+        gameId: string,
+        settings: { compatibilityLayer?: string; launchArgs?: string }
+    ) => {
+        if (!gameId) return
+
+        const existing = gameLaunchSettings.value[gameId] ?? {}
+        const nextLayer =
+            settings.compatibilityLayer !== undefined
+                ? settings.compatibilityLayer.trim() || undefined
+                : existing.compatibilityLayer
+        const nextArgs =
+            settings.launchArgs !== undefined
+                ? settings.launchArgs.trim() || undefined
+                : existing.launchArgs
+
+        const nextMap = { ...gameLaunchSettings.value }
+        if (nextLayer === undefined && nextArgs === undefined) {
+            delete nextMap[gameId]
+        } else {
+            nextMap[gameId] = {
+                compatibilityLayer: nextLayer,
+                launchArgs: nextArgs,
+            }
+        }
+        gameLaunchSettings.value = nextMap
+        saveGameLaunchSettings(nextMap)
+
+        games.value = games.value.map((game) =>
+            game.id === gameId
+                ? {
+                      ...game,
+                      compatibilityLayer: nextLayer,
+                      launchArgs: nextArgs,
+                  }
+                : game
+        )
+
+        const customIndex = customGames.value.findIndex((g) => g.id === gameId)
+        if (customIndex !== -1) {
+            customGames.value = customGames.value.map((g) =>
+                g.id === gameId
+                    ? {
+                          ...g,
+                          compatibilityLayer: nextLayer,
+                          launchArgs: nextArgs,
+                      }
+                    : g
+            )
+            saveCustomGames(customGames.value)
+        }
     }
 
     const getGameById = (id: string | undefined | null): LibraryGame | undefined => {
@@ -347,6 +458,7 @@ export function useGames() {
         error,
         fetchGames,
         addCustomGame,
+        updateGameSettings,
         getGameById,
         toggleFavorite,
         isFavorite,
