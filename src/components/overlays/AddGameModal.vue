@@ -260,115 +260,107 @@ watch(
     title="Добавление игры"
     @close="emit('close')"
   >
-    <div class="add-game-top">
-      <div class="add-game-fields">
-        <BaseInput
-          v-model="gamePath"
-          label="Путь к игре"
-          placeholder="home/admin/..."
-          @icon-click="openGameFilePicker(true)"
-        >
-          <template #icon>
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                d="M3 7C3 5.89543 3.89543 5 5 5H9.58579C9.851 5 10.1054 5.10536 10.2929 5.29289L12 7H19C20.1046 7 21 7.89543 21 9V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </template>
-        </BaseInput>
+    <form id="add-game-form" class="add-game-form" @submit.prevent="handleAddGame">
+      <div class="add-game-top">
+        <div class="add-game-fields">
+          <BaseInput
+            v-model="gamePath"
+            label="Путь к игре"
+            placeholder="home/admin/..."
+            @icon-click="openGameFilePicker(true)"
+          >
+            <template #icon>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 7C3 5.89543 3.89543 5 5 5H9.58579C9.851 5 10.1054 5.10536 10.2929 5.29289L12 7H19C20.1046 7 21 7.89543 21 9V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </template>
+          </BaseInput>
 
-        <BaseSelect
-          :model-value="selectedPlatform"
-          label="Платформа исходника"
-          :options="platformOptions"
-          @update:model-value="handlePlatformUpdate"
-        />
-
-        <BaseSelect
-          v-if="selectedPlatform === 'windows'"
-          :model-value="selectedProton"
-          label="Слой совместимости"
-          :options="protonOptions"
-          @update:model-value="handleProtonUpdate"
-        />
-
-        <BaseInput
-          v-model="gameName"
-          label="Название игры"
-          placeholder="Название игры"
-        />
-      </div>
-
-      <div class="add-game-cover-column">
-        <button
-          v-if="coverPath"
-          type="button"
-          class="cover-preview-trigger"
-          title="Выбрать обложку"
-          @click="openCoverImagePicker"
-        >
-          <GameCover
-            :cover="coverPath"
-            :title="gameName || 'Обложка игры'"
-            aspect-ratio="3 / 4"
+          <BaseSelect
+            :model-value="selectedPlatform"
+            label="Платформа исходника"
+            :options="platformOptions"
+            @update:model-value="handlePlatformUpdate"
           />
-        </button>
 
-        <button
-          v-else
-          type="button"
-          class="cover-empty-frame"
-          title="Выбрать обложку"
-          @click="openCoverImagePicker"
-        >
-          <span class="cover-empty-text">
-            Мы поищем обложку игры после ввода названия
-          </span>
-        </button>
+          <BaseSelect
+            v-if="selectedPlatform === 'windows'"
+            :model-value="selectedProton"
+            label="Слой совместимости"
+            :options="protonOptions"
+            @update:model-value="handleProtonUpdate"
+          />
 
-        <button
-          v-if="coverPath"
-          type="button"
-          class="change-cover-btn"
-          @click="openCoverImagePicker"
-        >
-          <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="" />
-          <span>Изменить обложку</span>
-        </button>
+          <BaseInput
+            v-model="gameName"
+            label="Название игры"
+            placeholder="Название игры"
+          />
+        </div>
+
+        <div class="add-game-cover-column">
+          <button
+            v-if="coverPath"
+            type="button"
+            class="cover-preview-trigger"
+            title="Выбрать обложку"
+            @click="openCoverImagePicker"
+          >
+            <GameCover
+              :cover="coverPath"
+              :title="gameName || 'Обложка игры'"
+              aspect-ratio="3 / 4"
+            />
+          </button>
+
+          <button
+            v-else
+            type="button"
+            class="cover-empty-frame"
+            title="Выбрать обложку"
+            @click="openCoverImagePicker"
+          >
+            <span class="cover-empty-text">
+              Мы поищем обложку игры после ввода названия
+            </span>
+          </button>
+
+          <button
+            v-if="coverPath"
+            type="button"
+            class="change-cover-btn"
+            @click="openCoverImagePicker"
+          >
+            <img src="@/assets/icons/stylized/Edit-Stylized.svg" alt="" />
+            <span>Изменить обложку</span>
+          </button>
+        </div>
       </div>
-    </div>
 
-    <BaseTextArea
-      v-model="gameDescription"
-      label="Описание игры (необязательно)"
-      placeholder="Описание игры (необязательно)"
-    />
+      <BaseTextArea
+        v-model="gameDescription"
+        label="Описание игры (необязательно)"
+        placeholder="Описание игры (необязательно)"
+      />
 
-    <BaseCheckbox v-model="isFavorite" label="Добавить в избранное" />
+      <BaseCheckbox v-model="isFavorite" label="Добавить в избранное" />
 
-    <p v-if="validationError" class="validation-error">
-      {{ validationError }}
-    </p>
-
-    <BaseButton
-      variant="primary"
-      size="lg"
-      icon-name="Plus"
-      block
-      @click="handleAddGame"
-    >
-      Добавить игру в библиотеку
-    </BaseButton>
+      <p v-if="validationError" class="validation-error">
+        {{ validationError }}
+      </p>
+    </form>
 
     <input
       ref="fallbackGameInputRef"
@@ -383,10 +375,31 @@ watch(
       class="sr-only-input"
       @change="handleFallbackCoverChange"
     />
+
+    <template #footer>
+      <BaseButton
+        form="add-game-form"
+        type="submit"
+        variant="primary"
+        size="lg"
+        icon-name="Plus"
+        block
+      >
+        Добавить игру в библиотеку
+      </BaseButton>
+    </template>
   </BaseModal>
 </template>
 
 <style scoped>
+.add-game-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
 .add-game-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 200px;

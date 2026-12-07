@@ -8,6 +8,7 @@ import GameCard from '@/components/ui/GameCard.vue'
 import LibraryControls from '@/components/shell/LibraryControls.vue'
 import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseEmptyState from '@/components/ui/BaseEmptyState.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
 import { useAddGameModal, useLibraryFilters } from '@/composables/library'
 import LibraryPersonalizationDrawer from '@/components/overlays/LibraryPersonalizationDrawer.vue'
@@ -100,7 +101,7 @@ onMounted(() => {
       </div>
     </template>
 
-    <BaseDropZone v-if="games.length === 0" @drop-file="handleFileDrop">
+    <BaseDropZone v-else-if="games.length === 0" @drop-file="handleFileDrop">
       <div class="empty-state-content">
         <div class="empty-icon">💻</div>
         <h2>Библиотека пуста</h2>
@@ -118,6 +119,16 @@ onMounted(() => {
         <p class="text-caption">Или просто перенесите файл в эту область</p>
       </div>
     </BaseDropZone>
+
+    <BaseEmptyState
+        v-else
+        title="Ничего не найдено"
+        :description="'Попробуй изменить запрос\nили сбросить фильтры'"
+    >
+      <template #icon>
+        <img src="@/assets/icons/stylized/Search-Stylized.svg" alt="" />
+      </template>
+    </BaseEmptyState>
 
     <LibraryFiltersDrawer />
     <LibraryPersonalizationDrawer />

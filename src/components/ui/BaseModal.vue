@@ -22,7 +22,7 @@ const emit = defineEmits<{
         <div class="modal-header">
             <h2>{{ title }}</h2>
 
-          <button class="modal-close-btn" @click="emit('close')" aria-label="Закрыть">
+          <button type="button" class="modal-close-btn" @click="emit('close')" aria-label="Закрыть">
             <img src="@/assets/icons/stylized/Close-Stylized.svg" alt="Закрыть" />
           </button>
         </div>
@@ -96,7 +96,8 @@ const emit = defineEmits<{
 
 .modal-body {
   flex: 1;
-  padding: 8px 32px;
+  min-height: 0;
+  padding: 8px 32px 12px;
   overflow-y: auto;
   box-sizing: border-box;
   display: flex;
@@ -105,8 +106,7 @@ const emit = defineEmits<{
 }
 
 .modal-footer {
-  padding: 32px 32px;
-  background-color: var(--color-surface-medium);
+  padding: 20px 32px 32px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
