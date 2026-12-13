@@ -235,6 +235,9 @@ pub async fn get_steam_games() -> Result<Vec<Game>, String> {
                     compatibility_layer: None,
                     launch_args: None,
                     description: None,
+                    install_status: Some("installed".to_string()),
+                    installer_path: None,
+                    discovered_exes: None,
                 });
             }
         }

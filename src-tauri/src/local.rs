@@ -25,9 +25,20 @@ fn find_cover_in_dir(dir: &Path) -> Option<String> {
     None
 }
 
-fn run_zenity_file_picker(title: &str, filters: &[&str]) -> Result<Option<String>, String> {
+fn run_zenity_file_picker(
+    title: &str,
+    filters: &[&str],
+    initial_dir: Option<&Path>,
+) -> Result<Option<String>, String> {
     let mut cmd = Command::new("zenity");
     cmd.arg("--file-selection").arg(format!("--title={title}"));
+    if let Some(dir) = initial_dir {
+        let mut dir_str = dir.to_string_lossy().into_owned();
+        if !dir_str.ends_with('/') {
+            dir_str.push('/');
+        }
+        cmd.arg(format!("--filename={dir_str}"));
+    }
     for filter in filters {
         cmd.arg(format!("--file-filter={filter}"));
     }
@@ -50,12 +61,19 @@ fn run_zenity_file_picker(title: &str, filters: &[&str]) -> Result<Option<String
     }
 }
 
-fn run_kdialog_file_picker(title: &str, filter: &str) -> Result<Option<String>, String> {
+fn run_kdialog_file_picker(
+    title: &str,
+    filter: &str,
+    initial_dir: Option<&Path>,
+) -> Result<Option<String>, String> {
+    let start_arg = initial_dir
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut cmd = Command::new("kdialog");
     cmd.arg("--title")
         .arg(title)
         .arg("--getopenfilename")
-        .arg("");
+        .arg(start_arg);
     if !filter.is_empty() {
         cmd.arg(filter);
     }
@@ -110,6 +128,9 @@ pub async fn get_library_games() -> Result<Vec<Game>, String> {
                                     compatibility_layer: None,
                                     launch_args: None,
                                     description: None,
+                                    install_status: Some("installed".to_string()),
+                                    installer_path: None,
+                                    discovered_exes: None,
                                 });
                             }
                         }
@@ -126,16 +147,38 @@ pub async fn get_library_games() -> Result<Vec<Game>, String> {
 }
 
 #[tauri::command]
-pub async fn pick_game_file() -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn pick_game_file(prefix_game_id: Option<String>) -> Result<Option<String>, String> {
+    let initial_dir = prefix_game_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|game_id| {
+            let root = crate::launcher::storm_prefixes_root().ok()?;
+            let sanitized = crate::launcher::sanitize_game_id(game_id);
+            let pfx_dir = root.join(&sanitized).join("pfx");
+            let drive_c = pfx_dir.join("drive_c");
+            if drive_c.is_dir() {
+                Some(drive_c)
+            } else if pfx_dir.is_dir() {
+                Some(pfx_dir)
+            } else {
+                None
+            }
+        });
+
+    tauri::async_runtime::spawn_blocking(move || {
         let zenity_filters = [
             "Все файлы | *",
             "Исполняемые файлы | *.exe *.msi *.bat *.sh *.AppImage *.bin *.x86_64",
         ];
-        match run_zenity_file_picker("Выберите файл игры", &zenity_filters) {
+        match run_zenity_file_picker(
+            "Выберите файл игры",
+            &zenity_filters,
+            initial_dir.as_deref(),
+        ) {
             Ok(result) => Ok(result),
             Err(err) if err == "zenity_not_found" => {
-                run_kdialog_file_picker("Выберите файл игры", "")
+                run_kdialog_file_picker("Выберите файл игры", "", initial_dir.as_deref())
             }
             Err(err) => Err(err),
         }
@@ -150,11 +193,12 @@ pub async fn pick_cover_image(app: AppHandle) -> Result<Option<String>, String> 
         let zenity_filters = [
             "Изображения | *.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP",
         ];
-        match run_zenity_file_picker("Выберите обложку игры", &zenity_filters) {
+        match run_zenity_file_picker("Выберите обложку игры", &zenity_filters, None) {
             Ok(result) => Ok(result),
             Err(err) if err == "zenity_not_found" => run_kdialog_file_picker(
                 "Выберите обложку игры",
                 "*.png *.jpg *.jpeg *.webp|Images",
+                None,
             ),
             Err(err) => Err(err),
         }

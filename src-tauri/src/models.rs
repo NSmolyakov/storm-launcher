@@ -24,6 +24,22 @@ pub struct Game {
     pub launch_args: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installer_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discovered_exes: Option<Vec<String>>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallGameResult {
+    pub success: bool,
+    pub executable_path: Option<String>,
+    pub discovered_exes: Vec<String>,
+    pub cancelled_or_empty: bool,
+    pub message: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

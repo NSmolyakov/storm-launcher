@@ -26,6 +26,7 @@ pub fn run() {
             steam::get_steam_games,
             heroic::get_heroic_games,
             launcher::launch_game,
+            launcher::install_game,
         ])
         .setup(|app| {
             tray::setup_tray(app.handle())?;

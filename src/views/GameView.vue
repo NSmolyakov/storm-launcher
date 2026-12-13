@@ -51,13 +51,17 @@ const {
   getGameById,
   toggleFavorite,
   updateGameSettings,
+  isGameInstalling,
+  runGameInstaller,
 } = useGames()
 const { downloads, completedSequence } = useDownloads()
 
 const compatibilityLayers = ref<CompatibilityLayer[]>([])
+const layersLoaded = ref(false)
 const isLaunching = ref(false)
 const launchError = ref<{ step?: string; message: string } | null>(null)
 const waitingDownloadId = ref<string | null>(null)
+const waitingDownloadAction = ref<'launch' | 'install'>('launch')
 const currentLaunchStep = ref<LaunchStepDisplay>({
   title: 'Подготовка к запуску',
   subtitle: '',
@@ -89,6 +93,7 @@ function resetLaunchState() {
   isLaunching.value = false
   launchError.value = null
   waitingDownloadId.value = null
+  waitingDownloadAction.value = 'launch'
   nextLaunchStep.value = null
 }
 
@@ -150,8 +155,11 @@ const game = computed(() => {
     title: base?.title ?? 'Неизвестная игра',
     cover: base?.cover ?? null,
     executablePath: base?.executablePath ?? '',
+    installerPath: base?.installerPath ?? '',
+    discoveredExes: base?.discoveredExes ?? [],
     externalId: base?.externalId ?? null,
     installed: base?.installed ?? true,
+    installStatus: base?.installStatus ?? (base?.installed === false ? 'not_installed' : 'installed'),
     source: base?.source ?? null,
     isWindows: windowsGame,
     prefixDisplayPath: prefixSubpath,
@@ -171,12 +179,19 @@ const game = computed(() => {
     size: '—',
     description:
       base?.description?.trim() ||
-      (base ? `Игра из библиотеки (${base.executablePath}).` : 'Информация об игре отсутствует.'),
+      (base?.executablePath
+        ? `Игра из библиотеки (${base.executablePath}).`
+        : base?.installerPath
+          ? `Установщик: ${base.installerPath}`
+          : 'Информация об игре отсутствует.'),
   }
 })
 
 const sourceInfo = computed(() => resolveGameSource(game.value.source))
 const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
+const isInstalling = computed(() => isGameInstalling(game.value.id))
+const isBusy = computed(() => isLaunching.value || isInstalling.value)
+const isUninstalled = computed(() => game.value.installStatus === 'not_installed')
 
 function formatPercent(value: number): string {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
@@ -188,6 +203,8 @@ async function fetchCompatibilityLayers() {
     compatibilityLayers.value = await invoke<CompatibilityLayer[]>('get_compatibility_layers')
   } catch (err) {
     console.error('Не удалось загрузить список слоёв совместимости:', err)
+  } finally {
+    layersLoaded.value = true
   }
 }
 
@@ -199,12 +216,16 @@ function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
 function handleSaveGameSettings(payload: {
   protonVersion: string
   launchParams: string
+  executablePath: string
+  cover: string | null
 }) {
   if (!game.value.id) return
   const normalizedArgs = payload.launchParams === 'Отсутствуют' ? '' : payload.launchParams.trim()
   updateGameSettings(game.value.id, {
     compatibilityLayer: payload.protonVersion,
     launchArgs: normalizedArgs,
+    executablePath: payload.executablePath,
+    cover: payload.cover,
   })
 }
 
@@ -300,9 +321,79 @@ async function invokeLaunchBackend(
   }
 }
 
+async function invokeInstallBackend(
+  targetGame: LibraryGame,
+  layer: CompatibilityLayer | null
+) {
+  const installerName = getExecutableName(targetGame.installerPath || targetGame.executablePath)
+  currentLaunchStep.value = {
+    title: 'Подготовка изолированной среды',
+    subtitle: layer?.name ?? 'Proton',
+    progress: 0,
+  }
+  nextLaunchStep.value = {
+    title: 'Выполнение установщика',
+    subtitle: installerName,
+    progress: 0,
+  }
+
+  try {
+    const result = await runGameInstaller(targetGame, layer)
+    clearLaunchResetTimer()
+    isLaunching.value = false
+    nextLaunchStep.value = null
+
+    if (!result.success && result.message && !launchError.value) {
+      launchError.value = {
+        step: 'Поиск исполняемого файла',
+        message: result.message,
+      }
+    }
+  } catch (err) {
+    clearLaunchResetTimer()
+    isLaunching.value = false
+    nextLaunchStep.value = null
+    if (!launchError.value) {
+      launchError.value = {
+        step: currentLaunchStep.value.title,
+        message: typeof err === 'string' ? err : err instanceof Error ? err.message : String(err),
+      }
+    }
+  }
+}
+
+async function handleInstall() {
+  const targetGame = matchedGame.value
+  if (!targetGame || isBusy.value) return
+
+  clearLaunchResetTimer()
+  launchError.value = null
+  isLaunching.value = true
+
+  const pendingDownload = findMatchingPendingDownload(targetGame)
+  if (pendingDownload) {
+    const installerName = getExecutableName(targetGame.installerPath || targetGame.executablePath)
+    waitingDownloadId.value = pendingDownload.id
+    waitingDownloadAction.value = 'install'
+    currentLaunchStep.value = {
+      title: 'Установка слоя совместимости',
+      subtitle: pendingDownload.title,
+      progress: pendingDownload.progress,
+    }
+    nextLaunchStep.value = {
+      title: 'Выполнение установщика',
+      subtitle: installerName,
+      progress: 0,
+    }
+    return
+  }
+
+  await invokeInstallBackend(targetGame, selectedCompatibilityLayer.value)
+}
+
 async function handlePlay() {
   const targetGame = matchedGame.value
-  if (!targetGame || isLaunching.value) return
+  if (!targetGame || isBusy.value) return
 
   clearLaunchResetTimer()
   launchError.value = null
@@ -313,6 +404,7 @@ async function handlePlay() {
     const exeName = getExecutableName(targetGame.executablePath)
     const windowsGame = isWindowsGame(targetGame)
     waitingDownloadId.value = pendingDownload.id
+    waitingDownloadAction.value = 'launch'
     currentLaunchStep.value = {
       title: 'Установка слоя совместимости',
       subtitle: pendingDownload.title,
@@ -380,7 +472,11 @@ watch(
             layer.name === item.title
         ) ?? selectedCompatibilityLayer.value
 
-      await invokeLaunchBackend(targetGame, matchedInstalled)
+      if (waitingDownloadAction.value === 'install') {
+        await invokeInstallBackend(targetGame, matchedInstalled)
+      } else {
+        await invokeLaunchBackend(targetGame, matchedInstalled)
+      }
       return
     }
 
@@ -401,11 +497,24 @@ function goBackToLibrary() {
   router.push({ name: 'library' })
 }
 
+function tryTriggerAutoInstall() {
+  if (route.query.autoInstall !== '1' || !layersLoaded.value) return
+  const targetGame = matchedGame.value
+  if (!targetGame || isBusy.value) return
+  if (!targetGame.installerPath) return
+
+  void router.replace({ name: 'game-detail', params: { id: targetGame.id } })
+  void handleInstall()
+}
+
+watch([matchedGame, layersLoaded, () => route.query.autoInstall], () => {
+  tryTriggerAutoInstall()
+})
+
 onMounted(async () => {
   if (!games.value.length) {
     void fetchGames()
   }
-  void fetchCompatibilityLayers()
 
   try {
     unlistenCallbacks.push(
@@ -446,6 +555,9 @@ onMounted(async () => {
   } catch {
     // Игнорируем вне среды Tauri
   }
+
+  await fetchCompatibilityLayers()
+  tryTriggerAutoInstall()
 })
 
 onUnmounted(() => {
@@ -485,8 +597,20 @@ onUnmounted(() => {
 
             <!-- Блок действий -->
             <div class="game-actions-row">
-              <template v-if="!isLaunching">
+              <template v-if="!isBusy">
                 <BaseButton
+                  v-if="isUninstalled"
+                  variant="primary"
+                  size="lg"
+                  icon-name="Download"
+                  :disabled="!matchedGame"
+                  @click="handleInstall"
+                >
+                  Установить
+                </BaseButton>
+
+                <BaseButton
+                  v-else
                   variant="primary"
                   size="lg"
                   icon-name="Play"
@@ -529,10 +653,10 @@ onUnmounted(() => {
               </template>
 
               <template v-else>
-                <!-- Состояние подготовки к запуску -->
+                <!-- Состояние подготовки к запуску / установки -->
                 <div class="launching-status-container">
                   <BaseButton variant="primary" size="lg" disabled>
-                    Готовим к запуску
+                    {{ isInstalling ? 'Установка игры' : 'Готовим к запуску' }}
                   </BaseButton>
 
                   <div class="progress-block">
@@ -667,6 +791,9 @@ onUnmounted(() => {
       :game-title="game.title"
       :proton-version="game.protonLayerId"
       :launch-params="game.launchParams"
+      :executable-path="game.executablePath"
+      :discovered-exes="game.discoveredExes"
+      :cover="game.cover"
       :compatibility-layers="compatibilityLayers"
       :focus-field="settingsFocusField"
       @save="handleSaveGameSettings"

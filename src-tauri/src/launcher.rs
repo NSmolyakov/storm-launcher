@@ -1,5 +1,6 @@
-use crate::models::{CompatibilityLayer, Game};
+use crate::models::{CompatibilityLayer, Game, InstallGameResult};
 use serde::Serialize;
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -143,7 +144,7 @@ fn is_windows_game(game: &Game) -> bool {
     WINDOWS_EXTENSIONS.iter().any(|ext| lower_path.ends_with(ext))
 }
 
-fn sanitize_game_id(game_id: &str) -> String {
+pub(crate) fn sanitize_game_id(game_id: &str) -> String {
     let cleaned: String = game_id
         .trim()
         .chars()
@@ -248,7 +249,7 @@ fn format_exit_status(status: ExitStatus) -> String {
     }
 }
 
-fn storm_prefixes_root() -> Result<PathBuf, String> {
+pub(crate) fn storm_prefixes_root() -> Result<PathBuf, String> {
     let home_dir = dirs::home_dir()
         .ok_or_else(|| "Не удалось определить домашнюю директорию пользователя".to_string())?;
     Ok(home_dir.join("Storm Launcher").join("Prefixes"))
@@ -786,6 +787,503 @@ async fn launch_windows_proton(
     .await
 }
 
+fn is_msi_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("msi"))
+}
+
+fn collect_exe_files(dir: &Path, out: &mut HashSet<PathBuf>) {
+    if !dir.is_dir() {
+        return;
+    }
+
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
+
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_exe_files(&path, out);
+        } else if file_type.is_file()
+            && path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        {
+            out.insert(path);
+        }
+    }
+}
+
+fn is_ignored_installer_exe(path: &Path, drive_c: &Path) -> bool {
+    if let Ok(rel) = path.strip_prefix(drive_c) {
+        let mut components = rel.components().peekable();
+        if let Some(first) = components.peek() {
+            if first
+                .as_os_str()
+                .to_str()
+                .is_some_and(|s| s.eq_ignore_ascii_case("windows"))
+            {
+                return true;
+            }
+        }
+
+        let dir_components: Vec<_> = rel.parent().into_iter().flat_map(|p| p.components()).collect();
+        for comp in dir_components {
+            if let Some(name) = comp.as_os_str().to_str() {
+                let lower = name.to_ascii_lowercase();
+                if lower == "temp"
+                    || lower == "tmp"
+                    || lower == "package cache"
+                    || lower == "$recycle.bin"
+                {
+                    return true;
+                }
+            }
+        }
+    }
+
+    let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
+        return true;
+    };
+    let lower = file_name.to_ascii_lowercase();
+
+    lower.starts_with("unins")
+        || lower.starts_with("uninstall")
+        || lower.starts_with("uninst")
+        || lower.starts_with("vcredist")
+        || lower.starts_with("vc_redist")
+        || lower == "dxsetup.exe"
+        || lower == "dxwebsetup.exe"
+        || lower.starts_with("unitycrashhandler")
+        || lower.starts_with("crashpad")
+        || lower.starts_with("dotnet")
+        || lower.starts_with("ue4prereqsetup")
+        || lower.starts_with("ueprereqsetup")
+}
+
+fn normalize_alpha(input: &str) -> String {
+    input
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn is_secondary_tool_exe(path: &Path) -> bool {
+    let lower_path = path.to_string_lossy().to_ascii_lowercase();
+    const SECONDARY_MARKERS: [&str; 14] = [
+        "server",
+        "dedicated",
+        "editor",
+        "config",
+        "settings",
+        "benchmark",
+        "updater",
+        "helper",
+        "redist",
+        "directx",
+        "physx",
+        "openal",
+        "crash",
+        "report",
+    ];
+    SECONDARY_MARKERS
+        .iter()
+        .any(|marker| lower_path.contains(marker))
+}
+
+fn rank_discovered_exes(candidates: Vec<PathBuf>, drive_c: &Path, game_title: &str) -> Vec<String> {
+    let norm_title = normalize_alpha(game_title);
+
+    let mut scored: Vec<(i32, usize, u64, String)> = candidates
+        .into_iter()
+        .map(|path| {
+            let secondary_penalty = if is_secondary_tool_exe(&path) { 100 } else { 0 };
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .map(normalize_alpha)
+                .unwrap_or_default();
+
+            let title_bonus = if !norm_title.is_empty() && !stem.is_empty() {
+                if stem == norm_title {
+                    -50
+                } else if stem.contains(&norm_title) || norm_title.contains(&stem) {
+                    -25
+                } else {
+                    0
+                }
+            } else {
+                0
+            };
+
+            let depth = path
+                .strip_prefix(drive_c)
+                .map(|rel| rel.components().count())
+                .unwrap_or(99);
+            let file_size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            let path_str = path.to_string_lossy().into_owned();
+
+            (secondary_penalty + title_bonus, depth, file_size, path_str)
+        })
+        .collect();
+
+    scored.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| b.2.cmp(&a.2))
+            .then_with(|| a.3.cmp(&b.3))
+    });
+
+    scored.into_iter().map(|entry| entry.3).collect()
+}
+
+#[tauri::command]
+pub async fn install_game(
+    app: AppHandle,
+    game: Game,
+    compatibility_layer: Option<CompatibilityLayer>,
+) -> Result<InstallGameResult, String> {
+    let raw_installer = game
+        .installer_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| game.executable_path.trim());
+
+    let installer_path = Path::new(raw_installer);
+    let installer_name = executable_display_name(raw_installer);
+
+    if raw_installer.is_empty() || !installer_path.exists() {
+        return Err(
+            emit_error_and_err(
+                &app,
+                &game.id,
+                "install",
+                "Запуск установщика",
+                format!("Файл установщика не найден: {raw_installer}"),
+            )
+            .unwrap_err(),
+        );
+    }
+
+    let Some(layer) = compatibility_layer else {
+        return Err(
+            emit_error_and_err(
+                &app,
+                &game.id,
+                "prefix",
+                "Проверка слоя совместимости",
+                "Не выбран слой совместимости Proton. Выберите или установите слой в настройках."
+                    .into(),
+            )
+            .unwrap_err(),
+        );
+    };
+
+    let layer_path = layer.path.trim();
+    if layer_path.is_empty() {
+        return Err(
+            emit_error_and_err(
+                &app,
+                &game.id,
+                "prefix",
+                "Проверка слоя совместимости",
+                format!(
+                    "Выбранный слой «{}» не содержит пути к Proton. Установите Proton-GE или Proton-CachyOS в Настройки → Слои совместимости.",
+                    layer.name
+                ),
+            )
+            .unwrap_err(),
+        );
+    }
+
+    let proton_bin = Path::new(layer_path).join("proton");
+    if !proton_bin.exists() {
+        return Err(
+            emit_error_and_err(
+                &app,
+                &game.id,
+                "prefix",
+                "Проверка слоя совместимости",
+                format!("Не найден исполняемый файл Proton: {}", proton_bin.display()),
+            )
+            .unwrap_err(),
+        );
+    }
+
+    let prefixes_root = match storm_prefixes_root() {
+        Ok(root) => root,
+        Err(err) => {
+            return Err(
+                emit_error_and_err(&app, &game.id, "prefix", "Создание изолированной среды", err)
+                    .unwrap_err(),
+            );
+        }
+    };
+
+    let sanitized_id = sanitize_game_id(&game.id);
+    let prefix_dir = prefixes_root.join(&sanitized_id);
+    let prefix_subtitle = format!("StormLauncher/Prefixes/{sanitized_id}");
+
+    if let Err(err) = fs::create_dir_all(&prefix_dir) {
+        return Err(
+            emit_error_and_err(
+                &app,
+                &game.id,
+                "prefix",
+                "Создание изолированной среды",
+                format!(
+                    "Не удалось создать директорию префикса '{}': {err}",
+                    prefix_dir.display()
+                ),
+            )
+            .unwrap_err(),
+        );
+    }
+
+    let pfx_dir = prefix_dir.join("pfx");
+    let drive_c_dir = pfx_dir.join("drive_c");
+    let log_path = prefix_dir.join("launch.log");
+
+    let mut pre_snapshot = HashSet::new();
+    collect_exe_files(&drive_c_dir, &mut pre_snapshot);
+
+    let install_next_step = Some(LaunchStepInfo {
+        title: "Установка игры".to_string(),
+        subtitle: installer_name.clone(),
+        progress: 0,
+    });
+
+    let umu_run_opt = find_umu_run();
+    let (mut cmd, runner_name) = if let Some(umu_run_path) = umu_run_opt {
+        let prefix_title = if pfx_dir.exists() {
+            "Подготовка изолированной среды"
+        } else {
+            "Создание изолированной среды"
+        };
+        emit_progress(
+            &app,
+            &game.id,
+            "prefix",
+            100,
+            prefix_title,
+            &prefix_subtitle,
+            install_next_step.clone(),
+        );
+
+        let mut command = Command::new(&umu_run_path);
+        if is_msi_path(installer_path) {
+            command.arg("msiexec").arg("/i").arg(installer_path);
+        } else {
+            command.arg(installer_path);
+        }
+        command
+            .env("PROTONPATH", layer_path)
+            .env("WINEPREFIX", &pfx_dir)
+            .env("GAMEID", "0")
+            .env("STORE", "none");
+        (command, "umu-run")
+    } else {
+        let client_install_path = match resolve_steam_compat_client_path() {
+            Ok(path) => path,
+            Err(err) => {
+                return Err(emit_error_and_err(
+                    &app,
+                    &game.id,
+                    "prefix",
+                    "Создание изолированной среды",
+                    err,
+                )
+                .unwrap_err());
+            }
+        };
+
+        let step_title_for_error = if pfx_dir.exists() {
+            "Обновление изолированной среды"
+        } else {
+            "Создание изолированной среды"
+        };
+
+        if let Err(err) = ensure_proton_prefix(
+            &app,
+            &game.id,
+            &proton_bin,
+            &layer.id,
+            &prefix_dir,
+            &prefix_subtitle,
+            &client_install_path,
+            &installer_name,
+        )
+        .await
+        {
+            return Err(
+                emit_error_and_err(&app, &game.id, "prefix", step_title_for_error, err)
+                    .unwrap_err(),
+            );
+        }
+
+        let mut command = Command::new(&proton_bin);
+        command.arg("run");
+        if is_msi_path(installer_path) {
+            command.arg("msiexec").arg("/i").arg(installer_path);
+        } else {
+            command.arg(installer_path);
+        }
+        command
+            .env("STEAM_COMPAT_DATA_PATH", &prefix_dir)
+            .env("STEAM_COMPAT_CLIENT_INSTALL_PATH", &client_install_path)
+            .env("SteamAppId", "0")
+            .env("SteamGameId", "0");
+        (command, "Proton")
+    };
+
+    if let Some(parent) = installer_path.parent() {
+        cmd.current_dir(parent);
+    }
+
+    let (stdout_stdio, stderr_stdio) = match open_launch_log(&log_path) {
+        Ok(handles) => handles,
+        Err(err) => {
+            return Err(
+                emit_error_and_err(&app, &game.id, "install", "Запуск установщика", err)
+                    .unwrap_err(),
+            );
+        }
+    };
+
+    cmd.stdin(Stdio::null())
+        .stdout(stdout_stdio)
+        .stderr(stderr_stdio);
+
+    emit_progress(
+        &app,
+        &game.id,
+        "install",
+        35,
+        "Выполнение установщика",
+        &installer_name,
+        Some(LaunchStepInfo {
+            title: "Поиск исполняемого файла".to_string(),
+            subtitle: format!("{prefix_subtitle}/pfx"),
+            progress: 0,
+        }),
+    );
+
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(err) => {
+            return Err(emit_error_and_err(
+                &app,
+                &game.id,
+                "install",
+                "Запуск установщика",
+                format!(
+                    "Не удалось запустить установщик '{}' через {runner_name}: {err}",
+                    game.title
+                ),
+            )
+            .unwrap_err());
+        }
+    };
+
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            Err(err) => {
+                return Err(emit_error_and_err(
+                    &app,
+                    &game.id,
+                    "install",
+                    "Выполнение установщика",
+                    format!("Ошибка ожидания установщика: {err}"),
+                )
+                .unwrap_err());
+            }
+        }
+    };
+
+    if !status.success() {
+        let code_label = format_exit_status(status);
+        let base_msg = format!("Установщик завершился с кодом {code_label}");
+        let error_msg = match read_launch_log_tail(&log_path, 6, 600) {
+            Some(tail) => format!("{base_msg}.\nПоследние строки launch.log:\n{tail}"),
+            None => format!("{base_msg}. Лог: {}", log_path.display()),
+        };
+        return Err(
+            emit_error_and_err(&app, &game.id, "install", "Выполнение установщика", error_msg)
+                .unwrap_err(),
+        );
+    }
+
+    emit_progress(
+        &app,
+        &game.id,
+        "install",
+        85,
+        "Поиск исполняемого файла",
+        &prefix_subtitle,
+        None,
+    );
+
+    let mut post_snapshot = HashSet::new();
+    collect_exe_files(&drive_c_dir, &mut post_snapshot);
+
+    let new_candidates: Vec<PathBuf> = post_snapshot
+        .into_iter()
+        .filter(|path| !pre_snapshot.contains(path) && !is_ignored_installer_exe(path, &drive_c_dir))
+        .collect();
+
+    let ranked = rank_discovered_exes(new_candidates, &drive_c_dir, &game.title);
+
+    emit_progress(
+        &app,
+        &game.id,
+        "install",
+        100,
+        "Установка завершена",
+        ranked
+            .first()
+            .map(|p| executable_display_name(p))
+            .unwrap_or_else(|| installer_name.clone()),
+        None,
+    );
+
+    if ranked.is_empty() {
+        return Ok(InstallGameResult {
+            success: false,
+            executable_path: None,
+            discovered_exes: Vec::new(),
+            cancelled_or_empty: true,
+            message: Some(
+                "Установщик завершился, но исполняемые файлы игры не найдены. Вы можете запустить установку повторно или указать .exe вручную в настройках."
+                    .into(),
+            ),
+        });
+    }
+
+    Ok(InstallGameResult {
+        success: true,
+        executable_path: ranked.first().cloned(),
+        discovered_exes: ranked,
+        cancelled_or_empty: false,
+        message: None,
+    })
+}
+
 #[tauri::command]
 pub async fn launch_game(
     app: AppHandle,
@@ -1044,6 +1542,45 @@ mod tests {
             read_launch_log_tail(&log_path, 3, 500),
             Some("line 3\nline 4\nline 5".to_string())
         );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn filters_and_ranks_discovered_installer_exes() {
+        let root = unique_temp_dir("discover_exes");
+        let drive_c = root.join("pfx/drive_c");
+
+        let windows_exe = drive_c.join("windows/system32/cmd.exe");
+        let unins_exe = drive_c.join("Games/Moonlit Ronin/unins000.exe");
+        let vcredist_exe = drive_c.join("Games/Moonlit Ronin/Redist/vcredist_x64.exe");
+        let crash_exe = drive_c.join("Games/Moonlit Ronin/UnityCrashHandler64.exe");
+        let config_exe = drive_c.join("Games/Moonlit Ronin/Tools/SettingsConfig.exe");
+        let game_exe = drive_c.join("Games/Moonlit Ronin/Moonlit_Ronin.exe");
+
+        for path in [
+            &windows_exe,
+            &unins_exe,
+            &vcredist_exe,
+            &crash_exe,
+            &config_exe,
+            &game_exe,
+        ] {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"MZ").unwrap();
+        }
+
+        let mut all = HashSet::new();
+        collect_exe_files(&drive_c, &mut all);
+        let filtered: Vec<PathBuf> = all
+            .into_iter()
+            .filter(|p| !is_ignored_installer_exe(p, &drive_c))
+            .collect();
+
+        let ranked = rank_discovered_exes(filtered, &drive_c, "Moonlit Ronin");
+        assert_eq!(ranked.len(), 2);
+        assert_eq!(ranked[0], game_exe.to_string_lossy());
+        assert_eq!(ranked[1], config_exe.to_string_lossy());
 
         let _ = fs::remove_dir_all(&root);
     }

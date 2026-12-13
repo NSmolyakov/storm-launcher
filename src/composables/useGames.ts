@@ -5,13 +5,16 @@ import { matchesGameSourceFilter } from '@/utils/gameSource'
 import type {
     AddCustomGameInput,
     Game,
+    GameInstallStatus,
     GroupingMode,
+    InstallGameResult,
     LibraryFilterSettings,
     LibraryGame,
     LibraryGamesGroups,
     LibraryTab,
     SortBy,
 } from '@/types/library'
+import type { CompatibilityLayer } from '@/types/compatibility'
 
 export type { Game, LibraryGame }
 
@@ -27,6 +30,7 @@ interface StoredGameLaunchSettings {
 const games = ref<LibraryGame[]>([])
 const isLoading = ref(false)
 const error = ref<string | null>(null)
+const installingGameIds = ref<Set<string>>(new Set())
 let inflightPromise: Promise<LibraryGame[]> | null = null
 
 function loadFavoriteIds(): Set<string> {
@@ -51,13 +55,17 @@ function saveFavoriteIds(ids: Set<string>) {
 function isValidStoredGame(item: unknown): item is Game {
     if (!item || typeof item !== 'object') return false
     const record = item as Record<string, unknown>
+    const hasExecutable =
+        typeof record.executablePath === 'string' && record.executablePath.trim().length > 0
+    const hasInstaller =
+        typeof record.installerPath === 'string' && record.installerPath.trim().length > 0
+
     return (
         typeof record.id === 'string' &&
         record.id.trim().length > 0 &&
         typeof record.title === 'string' &&
         record.title.trim().length > 0 &&
-        typeof record.executablePath === 'string' &&
-        record.executablePath.trim().length > 0
+        (hasExecutable || hasInstaller)
     )
 }
 
@@ -66,7 +74,17 @@ function loadCustomGames(): Game[] {
         const raw = localStorage.getItem(CUSTOM_GAMES_STORAGE_KEY)
         if (!raw) return []
         const parsed = JSON.parse(raw)
-        return Array.isArray(parsed) ? parsed.filter(isValidStoredGame) : []
+        if (!Array.isArray(parsed)) return []
+        return parsed.filter(isValidStoredGame).map((game) => {
+            if (game.installStatus === 'installing') {
+                return {
+                    ...game,
+                    installed: false,
+                    installStatus: 'not_installed' as const,
+                }
+            }
+            return game
+        })
     } catch {
         return []
     }
@@ -145,10 +163,13 @@ const gameLaunchSettings = ref<Record<string, StoredGameLaunchSettings>>(loadGam
 
 function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
     const storedSettings = gameLaunchSettings.value[game.id]
+    const installStatus: GameInstallStatus =
+        game.installStatus ?? (game.installed ? 'installed' : 'not_installed')
     return {
         ...game,
         source: game.source ?? fallbackSource,
         cover: game.cover ?? null,
+        installStatus,
         compatibilityLayer: storedSettings?.compatibilityLayer ?? game.compatibilityLayer,
         launchArgs: storedSettings?.launchArgs ?? game.launchArgs,
         isFavorite: favoriteIds.value.has(game.id),
@@ -344,7 +365,11 @@ export function useGames() {
 
     const addCustomGame = (input: AddCustomGameInput): LibraryGame => {
         const title = input.title.trim()
-        const executablePath = input.executablePath.trim()
+        const isInstallerMode = input.mode === 'installer'
+        const executablePath = isInstallerMode ? '' : (input.executablePath ?? '').trim()
+        const installerPath = isInstallerMode
+            ? (input.installerPath ?? input.executablePath ?? '').trim()
+            : undefined
         const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
 
         const newGame: Game = {
@@ -352,7 +377,7 @@ export function useGames() {
             title,
             executablePath,
             cover: input.cover?.trim() || null,
-            installed: true,
+            installed: !isInstallerMode,
             source: 'local',
             platform: input.platform,
             compatibilityLayer:
@@ -360,6 +385,9 @@ export function useGames() {
                     ? input.compatibilityLayer.trim()
                     : undefined,
             description: input.description?.trim() || undefined,
+            installStatus: isInstallerMode ? 'installing' : 'installed',
+            installerPath: installerPath || undefined,
+            discoveredExes: executablePath ? [executablePath] : undefined,
         }
 
         customGames.value = [newGame, ...customGames.value]
@@ -389,9 +417,30 @@ export function useGames() {
         return normalized
     }
 
+    const patchGameRecord = (gameId: string, patch: Partial<Game>) => {
+        if (!gameId) return
+
+        games.value = games.value.map((game) =>
+            game.id === gameId ? { ...game, ...patch } : game
+        )
+
+        const customIndex = customGames.value.findIndex((g) => g.id === gameId)
+        if (customIndex !== -1) {
+            customGames.value = customGames.value.map((g) =>
+                g.id === gameId ? { ...g, ...patch } : g
+            )
+            saveCustomGames(customGames.value)
+        }
+    }
+
     const updateGameSettings = (
         gameId: string,
-        settings: { compatibilityLayer?: string; launchArgs?: string }
+        settings: {
+            compatibilityLayer?: string
+            launchArgs?: string
+            executablePath?: string
+            cover?: string | null
+        }
     ) => {
         if (!gameId) return
 
@@ -417,28 +466,99 @@ export function useGames() {
         gameLaunchSettings.value = nextMap
         saveGameLaunchSettings(nextMap)
 
-        games.value = games.value.map((game) =>
-            game.id === gameId
-                ? {
-                      ...game,
-                      compatibilityLayer: nextLayer,
-                      launchArgs: nextArgs,
-                  }
-                : game
-        )
+        const currentGame = games.value.find((g) => g.id === gameId)
+        const patch: Partial<Game> = {
+            compatibilityLayer: nextLayer,
+            launchArgs: nextArgs,
+        }
 
-        const customIndex = customGames.value.findIndex((g) => g.id === gameId)
-        if (customIndex !== -1) {
-            customGames.value = customGames.value.map((g) =>
-                g.id === gameId
-                    ? {
-                          ...g,
-                          compatibilityLayer: nextLayer,
-                          launchArgs: nextArgs,
-                      }
-                    : g
-            )
-            saveCustomGames(customGames.value)
+        if (settings.executablePath !== undefined) {
+            const trimmedExe = settings.executablePath.trim()
+            patch.executablePath = trimmedExe
+            if (trimmedExe) {
+                patch.installed = true
+                patch.installStatus = 'installed'
+                const prevDiscovered = currentGame?.discoveredExes ?? []
+                if (!prevDiscovered.includes(trimmedExe)) {
+                    patch.discoveredExes = [trimmedExe, ...prevDiscovered]
+                }
+            }
+        }
+
+        if (settings.cover !== undefined) {
+            const normalizedCover = settings.cover?.trim() || null
+            patch.cover = normalizedCover
+            if (normalizedCover) {
+                void ensureCustomCoverScope([{ ...(currentGame as Game), cover: normalizedCover }])
+            }
+        }
+
+        patchGameRecord(gameId, patch)
+    }
+
+    const isGameInstalling = (gameId: string): boolean => {
+        return installingGameIds.value.has(gameId)
+    }
+
+    const runGameInstaller = async (
+        targetGame: LibraryGame,
+        compatibilityLayer: CompatibilityLayer | null
+    ): Promise<InstallGameResult> => {
+        const nextSet = new Set(installingGameIds.value)
+        nextSet.add(targetGame.id)
+        installingGameIds.value = nextSet
+
+        patchGameRecord(targetGame.id, {
+            installed: false,
+            installStatus: 'installing',
+        })
+
+        try {
+            const result = await invoke<InstallGameResult>('install_game', {
+                game: targetGame,
+                compatibilityLayer,
+            })
+
+            if (result.success && result.executablePath) {
+                let discoveredCover = targetGame.cover ?? null
+                if (!discoveredCover) {
+                    try {
+                        const localCover = await invoke<string | null>('find_local_cover', {
+                            gamePath: result.executablePath,
+                        })
+                        if (localCover) {
+                            discoveredCover = localCover
+                        }
+                    } catch {
+                        // Игнорируем ошибку поиска локальной обложки
+                    }
+                }
+
+                patchGameRecord(targetGame.id, {
+                    executablePath: result.executablePath,
+                    discoveredExes: result.discoveredExes,
+                    cover: discoveredCover,
+                    installed: true,
+                    installStatus: 'installed',
+                })
+            } else {
+                patchGameRecord(targetGame.id, {
+                    installed: false,
+                    installStatus: 'not_installed',
+                })
+            }
+
+            return result
+        } catch (err) {
+            patchGameRecord(targetGame.id, {
+                installed: false,
+                installStatus: 'not_installed',
+            })
+            throw err
+        } finally {
+            const cleanup = new Set(installingGameIds.value)
+            cleanup.delete(targetGame.id)
+            installingGameIds.value = cleanup
         }
     }
 
@@ -456,9 +576,13 @@ export function useGames() {
         groupedGames,
         isLoading,
         error,
+        installingGameIds,
         fetchGames,
         addCustomGame,
         updateGameSettings,
+        patchGameRecord,
+        isGameInstalling,
+        runGameInstaller,
         getGameById,
         toggleFavorite,
         isFavorite,

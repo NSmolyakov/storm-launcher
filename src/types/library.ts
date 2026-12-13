@@ -1,4 +1,6 @@
 export type GamePlatform = 'windows' | 'linux'
+export type GameInstallStatus = 'installed' | 'installing' | 'not_installed'
+export type AddGameMode = 'installer' | 'unpacked'
 
 export interface Game {
     id: string
@@ -14,16 +16,29 @@ export interface Game {
     compatibilityLayer?: string
     launchArgs?: string
     description?: string
+    installStatus?: GameInstallStatus
+    installerPath?: string
+    discoveredExes?: string[]
 }
 
 export interface AddCustomGameInput {
+    mode?: AddGameMode
     title: string
-    executablePath: string
+    executablePath?: string
+    installerPath?: string
     platform: GamePlatform
     compatibilityLayer?: string
     description?: string
     cover?: string | null
-    isFavorite: boolean
+    isFavorite?: boolean
+}
+
+export interface InstallGameResult {
+    success: boolean
+    executablePath?: string | null
+    discoveredExes: string[]
+    cancelledOrEmpty: boolean
+    message?: string | null
 }
 
 export interface LibraryGame extends Game {
