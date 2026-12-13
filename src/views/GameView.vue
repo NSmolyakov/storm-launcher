@@ -898,6 +898,8 @@ onUnmounted(() => {
 .launch-error-message {
   color: #fecaca;
   word-break: break-word;
+  white-space: pre-line;
+  margin: 0;
 }
 
 .launch-error-dismiss {

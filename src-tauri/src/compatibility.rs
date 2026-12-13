@@ -125,6 +125,28 @@ fn storm_compatibility_tools_dir() -> Result<PathBuf, String> {
     Ok(home_dir.join("Storm Launcher").join("CompatibilityTools"))
 }
 
+fn host_arch() -> &'static str {
+    std::env::consts::ARCH
+}
+
+fn contains_arm64_marker(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("aarch64") || lower.contains("arm64")
+}
+
+fn contains_x86_64_marker(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("x86_64") || lower.contains("amd64")
+}
+
+fn is_name_compatible_with_arch(name: &str, arch: &str) -> bool {
+    match arch {
+        "x86_64" => !contains_arm64_marker(name),
+        "aarch64" => !contains_x86_64_marker(name),
+        _ => true,
+    }
+}
+
 fn is_proton_directory(path: &Path) -> bool {
     path.join("proton").exists()
         || path.join("version.json").exists()
@@ -182,7 +204,23 @@ fn scan_directory_for_proton(
             continue;
         };
 
-        if dir_name.starts_with('.') || !is_proton_directory(&path) {
+        if dir_name.starts_with('.')
+            || !is_name_compatible_with_arch(dir_name, host_arch())
+            || !is_proton_directory(&path)
+        {
+            continue;
+        }
+
+        let storm_meta = if matches!(source, CompatibilityLayerSource::Storm) {
+            read_storm_layer_metadata(&path)
+        } else {
+            None
+        };
+
+        if storm_meta
+            .as_ref()
+            .is_some_and(|m| !is_name_compatible_with_arch(&m.name, host_arch()))
+        {
             continue;
         }
 
@@ -202,12 +240,6 @@ fn scan_directory_for_proton(
             }
             id = format!("{id}-{suffix}");
         }
-
-        let storm_meta = if matches!(source, CompatibilityLayerSource::Storm) {
-            read_storm_layer_metadata(&path)
-        } else {
-            None
-        };
 
         let name = storm_meta
             .as_ref()
@@ -276,6 +308,10 @@ fn scan_steam_common_for_proton(
         };
 
         if !(dir_name.starts_with("Proton") || dir_name.starts_with("proton")) {
+            continue;
+        }
+
+        if !is_name_compatible_with_arch(dir_name, host_arch()) {
             continue;
         }
 
@@ -471,13 +507,18 @@ pub async fn remove_compatibility_layer(layer_id: String) -> Result<(), String> 
     Ok(())
 }
 
-fn select_release_asset<'a>(assets: &'a [GitHubAsset], family: &str) -> Option<&'a GitHubAsset> {
+fn select_release_asset_for_arch<'a>(
+    assets: &'a [GitHubAsset],
+    family: &str,
+    arch: &str,
+) -> Option<&'a GitHubAsset> {
     let archives: Vec<&GitHubAsset> = assets
         .iter()
         .filter(|asset| {
             let lower = asset.name.to_ascii_lowercase();
             (lower.ends_with(".tar.gz") || lower.ends_with(".tar.xz"))
                 && !asset.browser_download_url.trim().is_empty()
+                && is_name_compatible_with_arch(&asset.name, arch)
         })
         .collect();
 
@@ -485,23 +526,43 @@ fn select_release_asset<'a>(assets: &'a [GitHubAsset], family: &str) -> Option<&
         return None;
     }
 
-    if family == "cachyos" {
-        if let Some(asset) = archives.iter().copied().find(|asset| {
-            let lower = asset.name.to_ascii_lowercase();
-            lower.contains("x86_64") && !lower.contains("x86_64_v") && !lower.contains("arm")
-        }) {
-            return Some(asset);
-        }
+    match arch {
+        "x86_64" => {
+            if let Some(asset) = archives.iter().copied().find(|asset| {
+                let lower = asset.name.to_ascii_lowercase();
+                lower.contains("x86_64") && !lower.contains("x86_64_v")
+            }) {
+                return Some(asset);
+            }
 
-        if let Some(asset) = archives.iter().copied().find(|asset| {
-            let lower = asset.name.to_ascii_lowercase();
-            lower.contains("x86_64") && !lower.contains("arm")
-        }) {
-            return Some(asset);
+            if let Some(asset) = archives
+                .iter()
+                .copied()
+                .find(|asset| contains_x86_64_marker(&asset.name))
+            {
+                return Some(asset);
+            }
+
+            let _ = family;
+            archives.into_iter().next()
         }
+        "aarch64" => {
+            if let Some(asset) = archives
+                .iter()
+                .copied()
+                .find(|asset| contains_arm64_marker(&asset.name))
+            {
+                return Some(asset);
+            }
+
+            archives.into_iter().next()
+        }
+        _ => archives.into_iter().next(),
     }
+}
 
-    archives.into_iter().next()
+fn select_release_asset<'a>(assets: &'a [GitHubAsset], family: &str) -> Option<&'a GitHubAsset> {
+    select_release_asset_for_arch(assets, family, host_arch())
 }
 
 fn format_github_date(iso: Option<&str>) -> String {
@@ -1105,4 +1166,66 @@ pub async fn cancel_download(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asset(name: &str) -> GitHubAsset {
+        GitHubAsset {
+            name: name.to_string(),
+            browser_download_url: format!("https://example.com/{name}"),
+            size: 1024,
+        }
+    }
+
+    #[test]
+    fn filters_ge_proton_assets_by_arch() {
+        let assets = vec![
+            asset("GE-Proton11-1-arm64.tar.gz"),
+            asset("GE-Proton11-1.tar.gz"),
+            asset("GE-Proton11-1.sha512sum"),
+        ];
+
+        let x86 = select_release_asset_for_arch(&assets, "ge", "x86_64").unwrap();
+        assert_eq!(x86.name, "GE-Proton11-1.tar.gz");
+
+        let arm = select_release_asset_for_arch(&assets, "ge", "aarch64").unwrap();
+        assert_eq!(arm.name, "GE-Proton11-1-arm64.tar.gz");
+    }
+
+    #[test]
+    fn filters_cachyos_assets_by_arch_and_prefers_baseline_x86_64() {
+        let assets = vec![
+            asset("proton-cachyos-11.0-20260401-slr-aarch64.tar.xz"),
+            asset("proton-cachyos-11.0-20260401-slr-x86_64_v3.tar.xz"),
+            asset("proton-cachyos-11.0-20260401-slr-x86_64.tar.xz"),
+        ];
+
+        let x86 = select_release_asset_for_arch(&assets, "cachyos", "x86_64").unwrap();
+        assert_eq!(x86.name, "proton-cachyos-11.0-20260401-slr-x86_64.tar.xz");
+
+        let arm = select_release_asset_for_arch(&assets, "cachyos", "aarch64").unwrap();
+        assert_eq!(arm.name, "proton-cachyos-11.0-20260401-slr-aarch64.tar.xz");
+    }
+
+    #[test]
+    fn returns_none_when_only_mismatched_arch_asset_exists() {
+        let arm_only = vec![asset("GE-Proton11-1-aarch64.tar.gz")];
+        assert!(select_release_asset_for_arch(&arm_only, "ge", "x86_64").is_none());
+
+        let x86_only = vec![asset("proton-cachyos-11.0-x86_64.tar.xz")];
+        assert!(select_release_asset_for_arch(&x86_only, "cachyos", "aarch64").is_none());
+    }
+
+    #[test]
+    fn checks_local_directory_arch_compatibility() {
+        assert!(is_name_compatible_with_arch("GE-Proton11-1", "x86_64"));
+        assert!(!is_name_compatible_with_arch("GE-Proton11-1-arm64", "x86_64"));
+        assert!(!is_name_compatible_with_arch("proton-cachyos-aarch64", "x86_64"));
+
+        assert!(is_name_compatible_with_arch("GE-Proton11-1-arm64", "aarch64"));
+        assert!(!is_name_compatible_with_arch("proton-cachyos-x86_64", "aarch64"));
+    }
 }
