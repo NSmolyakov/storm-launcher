@@ -21,6 +21,7 @@ export type { Game, LibraryGame }
 const FAVORITES_STORAGE_KEY = 'storm_favorite_game_ids'
 const CUSTOM_GAMES_STORAGE_KEY = 'storm_custom_games'
 const GAME_SETTINGS_STORAGE_KEY = 'storm_game_launch_settings'
+const DELETED_GAMES_STORAGE_KEY = 'storm_deleted_game_ids'
 
 interface StoredGameLaunchSettings {
     compatibilityLayer?: string
@@ -134,6 +135,25 @@ function saveGameLaunchSettings(settingsMap: Record<string, StoredGameLaunchSett
     }
 }
 
+function loadDeletedGameIds(): Set<string> {
+    try {
+        const raw = localStorage.getItem(DELETED_GAMES_STORAGE_KEY)
+        if (!raw) return new Set()
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === 'string')) : new Set()
+    } catch {
+        return new Set()
+    }
+}
+
+function saveDeletedGameIds(ids: Set<string>) {
+    try {
+        localStorage.setItem(DELETED_GAMES_STORAGE_KEY, JSON.stringify([...ids]))
+    } catch (err) {
+        console.error('Не удалось сохранить список удалённых игр:', err)
+    }
+}
+
 async function ensureCustomCoverScope(list: readonly Game[]) {
     const coverPaths = list
         .map((game) => game.cover)
@@ -160,6 +180,7 @@ async function ensureCustomCoverScope(list: readonly Game[]) {
 const favoriteIds = ref<Set<string>>(loadFavoriteIds())
 const customGames = ref<Game[]>(loadCustomGames())
 const gameLaunchSettings = ref<Record<string, StoredGameLaunchSettings>>(loadGameLaunchSettings())
+const deletedGameIds = ref<Set<string>>(loadDeletedGameIds())
 
 function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
     const storedSettings = gameLaunchSettings.value[game.id]
@@ -296,7 +317,7 @@ export function useGames() {
 
                 for (const item of customGames.value) {
                     const normalized = normalizeGame(item, 'local')
-                    if (!seenIds.has(normalized.id)) {
+                    if (!deletedGameIds.value.has(normalized.id) && !seenIds.has(normalized.id)) {
                         seenIds.add(normalized.id)
                         merged.push(normalized)
                     }
@@ -305,7 +326,7 @@ export function useGames() {
                 if (localRes.status === 'fulfilled') {
                     for (const item of localRes.value) {
                         const normalized = normalizeGame(item, 'local')
-                        if (!seenIds.has(normalized.id)) {
+                        if (!deletedGameIds.value.has(normalized.id) && !seenIds.has(normalized.id)) {
                             seenIds.add(normalized.id)
                             merged.push(normalized)
                         }
@@ -317,7 +338,7 @@ export function useGames() {
                 if (steamRes.status === 'fulfilled') {
                     for (const item of steamRes.value) {
                         const normalized = normalizeGame(item, 'steam')
-                        if (!seenIds.has(normalized.id)) {
+                        if (!deletedGameIds.value.has(normalized.id) && !seenIds.has(normalized.id)) {
                             seenIds.add(normalized.id)
                             merged.push(normalized)
                         }
@@ -329,7 +350,7 @@ export function useGames() {
                 if (heroicRes.status === 'fulfilled') {
                     for (const item of heroicRes.value) {
                         const normalized = normalizeGame(item, 'heroic')
-                        if (!seenIds.has(normalized.id)) {
+                        if (!deletedGameIds.value.has(normalized.id) && !seenIds.has(normalized.id)) {
                             seenIds.add(normalized.id)
                             merged.push(normalized)
                         }
@@ -562,6 +583,37 @@ export function useGames() {
         }
     }
 
+    const deleteGame = (gameId: string) => {
+        if (!gameId) return
+
+        const wasCustom = customGames.value.some((g) => g.id === gameId)
+        if (wasCustom) {
+            customGames.value = customGames.value.filter((g) => g.id !== gameId)
+            saveCustomGames(customGames.value)
+        } else {
+            const nextDeleted = new Set(deletedGameIds.value)
+            nextDeleted.add(gameId)
+            deletedGameIds.value = nextDeleted
+            saveDeletedGameIds(nextDeleted)
+        }
+
+        if (favoriteIds.value.has(gameId)) {
+            const nextFavorites = new Set(favoriteIds.value)
+            nextFavorites.delete(gameId)
+            favoriteIds.value = nextFavorites
+            saveFavoriteIds(nextFavorites)
+        }
+
+        if (gameLaunchSettings.value[gameId]) {
+            const nextSettings = { ...gameLaunchSettings.value }
+            delete nextSettings[gameId]
+            gameLaunchSettings.value = nextSettings
+            saveGameLaunchSettings(nextSettings)
+        }
+
+        games.value = games.value.filter((game) => game.id !== gameId)
+    }
+
     const getGameById = (id: string | undefined | null): LibraryGame | undefined => {
         if (!id) return undefined
         const decodedId = decodeURIComponent(id)
@@ -579,6 +631,7 @@ export function useGames() {
         installingGameIds,
         fetchGames,
         addCustomGame,
+        deleteGame,
         updateGameSettings,
         patchGameRecord,
         isGameInstalling,

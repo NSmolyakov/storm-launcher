@@ -19,6 +19,12 @@ export interface Game {
     installStatus?: GameInstallStatus
     installerPath?: string
     discoveredExes?: string[]
+    installPath?: string
+    playTime?: number
+    launchOptions?: string
+    developer?: string
+    publisher?: string
+    version?: string
 }
 
 export interface AddCustomGameInput {

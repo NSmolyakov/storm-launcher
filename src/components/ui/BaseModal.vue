@@ -2,11 +2,13 @@
 interface Props {
   isOpen: boolean
   title?: string
+  maxWidth?: string
 }
 
 withDefaults(defineProps<Props>(), {
   isOpen: false,
-  title: ''
+  title: '',
+  maxWidth: '720px'
 })
 
 const emit = defineEmits<{
@@ -17,7 +19,7 @@ const emit = defineEmits<{
 <template>
   <transition name="modal-fade">
     <div v-if="isOpen" class="modal-backdrop" @click.self="emit('close')">
-      <div class="modal-container">
+      <div class="modal-container" :style="{ maxWidth }">
         <!-- Шапка -->
         <div class="modal-header">
             <h2>{{ title }}</h2>

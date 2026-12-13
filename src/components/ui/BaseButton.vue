@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
     defineProps<{
-      variant?: 'primary' | 'ghost'
+      variant?: 'primary' | 'ghost' | 'secondary'
       size?: 'sm' | 'md' | 'lg'
       disabled?: boolean
       loading?: boolean
@@ -43,8 +43,10 @@ const getIconUrl = (name: string) => {
       :disabled="disabled || loading"
       @click="(e) => $emit('click', e)"
   >
-    <span v-if="iconName && !loading" class="btn-icon">
-      <img :src="getIconUrl(iconName)" alt="" />
+    <span v-if="($slots.icon || iconName) && !loading" class="btn-icon">
+      <slot name="icon">
+        <img :src="getIconUrl(iconName!)" alt="" />
+      </slot>
     </span>
 
     <span v-if="loading" class="btn-spinner"></span>
@@ -118,6 +120,21 @@ const getIconUrl = (name: string) => {
 }
 
 .variant-ghost:not(:disabled):not(.is-disabled):active {
+  transform: scale(0.98);
+}
+
+/* Secondary Вариант */
+.variant-secondary:not(:disabled):not(.is-disabled) {
+  background-color: var(--color-surface-soft);
+  color: var(--color-text-inverse);
+}
+
+.variant-secondary:not(:disabled):not(.is-disabled):hover {
+  background-color: var(--color-surface-medium);
+  border-color: var(--color-border-secondary);
+}
+
+.variant-secondary:not(:disabled):not(.is-disabled):active {
   transform: scale(0.98);
 }
 

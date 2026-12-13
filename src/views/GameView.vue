@@ -3,10 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { openPath } from '@tauri-apps/plugin-opener'
 import { useGames, type LibraryGame } from '@/composables/useGames'
 import { useDownloads } from '@/composables/useDownloads'
 import { resolveGameSource } from '@/utils/gameSource'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
 import GameCover from '@/components/ui/GameCover.vue'
 import GameSettingsDrawer, {
   type GameSettingsFocusField,
@@ -51,6 +53,7 @@ const {
   getGameById,
   toggleFavorite,
   updateGameSettings,
+  deleteGame,
   isGameInstalling,
   runGameInstaller,
 } = useGames()
@@ -74,6 +77,7 @@ const unlistenCallbacks: UnlistenFn[] = []
 
 const isGameSettingsDrawerOpen = ref(false)
 const settingsFocusField = ref<GameSettingsFocusField>(null)
+const isDeleteModalOpen = ref(false)
 
 const gameId = computed(() => {
   const param = route.params.id
@@ -95,6 +99,7 @@ function resetLaunchState() {
   waitingDownloadId.value = null
   waitingDownloadAction.value = 'launch'
   nextLaunchStep.value = null
+  isDeleteModalOpen.value = false
 }
 
 watch(gameId, () => {
@@ -114,6 +119,94 @@ function sanitizeGameId(id: string): string {
 function getExecutableName(path: string): string {
   const parts = path.split(/[/\\]/).filter(Boolean)
   return parts[parts.length - 1] ?? path
+}
+
+function pluralRu(value: number, forms: [string, string, string]): string {
+  const abs = Math.abs(Math.floor(value)) % 100
+  const last = abs % 10
+  if (abs > 10 && abs < 20) return forms[2]
+  if (last > 1 && last < 5) return forms[1]
+  if (last === 1) return forms[0]
+  return forms[2]
+}
+
+function formatPlayTime(minutes?: number): string {
+  if (minutes === undefined || minutes === null || !Number.isFinite(minutes) || minutes <= 0) {
+    return '0 часов'
+  }
+  const totalMinutes = Math.round(minutes)
+  const hours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  if (hours > 0 && mins > 0) {
+    return `${hours} ${pluralRu(hours, ['час', 'часа', 'часов'])} ${mins} ${pluralRu(mins, ['минута', 'минуты', 'минут'])}`
+  }
+  if (hours > 0) {
+    return `${hours} ${pluralRu(hours, ['час', 'часа', 'часов'])}`
+  }
+  return `${mins} ${pluralRu(mins, ['минута', 'минуты', 'минут'])}`
+}
+
+function formatLastPlayed(timestamp?: number): string {
+  if (timestamp === undefined || timestamp === null || !Number.isFinite(timestamp) || timestamp <= 0) {
+    return 'Не запускалась'
+  }
+  const ms = timestamp < 1e12 ? timestamp * 1000 : timestamp
+  const date = new Date(ms)
+  if (Number.isNaN(date.getTime())) {
+    return 'Не запускалась'
+  }
+
+  const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const startOfTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const diffDays = Math.round((startOfToday - startOfTarget) / 86_400_000)
+
+  if (diffDays === 0) return 'Сегодня'
+  if (diffDays === 1) return 'Вчера'
+  if (diffDays > 1 && diffDays < 7) {
+    return `${diffDays} ${pluralRu(diffDays, ['день', 'дня', 'дней'])} назад`
+  }
+
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date)
+}
+
+function formatGameSize(bytes?: number): string | null {
+  if (bytes === undefined || bytes === null || !Number.isFinite(bytes) || bytes <= 0) {
+    return null
+  }
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let value = bytes
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  const formatted =
+    unitIndex === 0
+      ? String(Math.round(value))
+      : value >= 100
+        ? value.toFixed(0)
+        : value.toFixed(1).replace(/\.0$/, '')
+  return `${formatted} ${units[unitIndex]}`
+}
+
+function deriveFolderPath(installPath?: string, executablePath?: string): string {
+  const direct = installPath?.trim()
+  if (direct) return direct
+
+  const exe = executablePath?.trim()
+  if (!exe) return ''
+
+  const looksLikeFile = /\.(exe|msi|bat|cmd|sh|appimage|bin|x86_64|x86|py|jar|out|run|pl)$/i.test(exe)
+  if (!looksLikeFile) return exe
+
+  const lastSlash = Math.max(exe.lastIndexOf('/'), exe.lastIndexOf('\\'))
+  if (lastSlash <= 0) return exe
+  return exe.slice(0, lastSlash)
 }
 
 function isWindowsGame(item: Pick<LibraryGame, 'platform' | 'executablePath'>): boolean {
@@ -148,7 +241,8 @@ const game = computed(() => {
   const resolvedLayerName =
     selectedCompatibilityLayer.value?.name ??
     (configuredLayer || 'Не выбран')
-  const rawArgs = base?.launchArgs?.trim()
+  const rawArgs = base?.launchArgs?.trim() || base?.launchOptions?.trim()
+  const folderPath = deriveFolderPath(base?.installPath, base?.executablePath)
 
   return {
     id: base?.id ?? gameId.value,
@@ -163,8 +257,9 @@ const game = computed(() => {
     source: base?.source ?? null,
     isWindows: windowsGame,
     prefixDisplayPath: prefixSubpath,
-    playTime: '0 часов',
-    lastPlayed: 'Не запускалась',
+    folderPath,
+    playTime: formatPlayTime(base?.playTime),
+    lastPlayed: formatLastPlayed(base?.lastPlayed),
     isFavorite: Boolean(base?.isFavorite),
     isolationPath: windowsGame
       ? `~/Storm Launcher/Prefixes/${sanitizeGameId(base?.id ?? gameId.value)}`
@@ -173,10 +268,10 @@ const game = computed(() => {
     protonLayerId: selectedCompatibilityLayer.value?.id ?? configuredLayer ?? '',
     launchParams: rawArgs || 'Отсутствуют',
     rawLaunchArgs: rawArgs ?? '',
-    developer: 'Не указан',
-    publisher: 'Не указан',
-    version: '—',
-    size: '—',
+    developer: base?.developer?.trim() || null,
+    publisher: base?.publisher?.trim() || null,
+    version: base?.version?.trim() || null,
+    size: formatGameSize(base?.size),
     description:
       base?.description?.trim() ||
       (base?.executablePath
@@ -190,8 +285,36 @@ const game = computed(() => {
 const sourceInfo = computed(() => resolveGameSource(game.value.source))
 const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
 const isInstalling = computed(() => isGameInstalling(game.value.id))
+const isInstallFlow = computed(
+  () => isInstalling.value || (isLaunching.value && waitingDownloadAction.value === 'install')
+)
 const isBusy = computed(() => isLaunching.value || isInstalling.value)
-const isUninstalled = computed(() => game.value.installStatus === 'not_installed')
+const isUninstalled = computed(() => isStormManaged.value && game.value.installStatus === 'not_installed')
+
+const primaryButtonLabel = computed(() => {
+  if (sourceInfo.value.key === 'heroic') return 'Запустить в Heroic'
+  if (sourceInfo.value.key === 'steam') return 'Запустить в Steam'
+  if (sourceInfo.value.key === 'epic') return 'Запустить в Epic Games'
+  if (sourceInfo.value.key === 'gog') return 'Запустить в GOG'
+  return 'Играть'
+})
+
+const aboutMetaItems = computed(() => {
+  const items: Array<{ label: string; value: string }> = []
+  if (game.value.developer) {
+    items.push({ label: 'Разработчик', value: game.value.developer })
+  }
+  if (game.value.publisher) {
+    items.push({ label: 'Издатель', value: game.value.publisher })
+  }
+  if (game.value.version) {
+    items.push({ label: 'Установленная версия', value: game.value.version })
+  }
+  if (game.value.size) {
+    items.push({ label: 'Размер', value: game.value.size })
+  }
+  return items
+})
 
 function formatPercent(value: number): string {
   const clamped = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0))
@@ -232,6 +355,32 @@ function handleSaveGameSettings(payload: {
 function handleToggleFavorite() {
   if (!game.value.id) return
   toggleFavorite(game.value.id)
+}
+
+function openDeleteModal() {
+  if (!isStormManaged.value || !matchedGame.value) return
+  isDeleteModalOpen.value = true
+}
+
+function closeDeleteModal() {
+  isDeleteModalOpen.value = false
+}
+
+function handleConfirmDelete() {
+  if (!game.value.id) return
+  deleteGame(game.value.id)
+  isDeleteModalOpen.value = false
+  void router.push('/')
+}
+
+async function handleOpenGameFolder() {
+  const folderPath = game.value.folderPath
+  if (!folderPath) return
+  try {
+    await openPath(folderPath)
+  } catch (err) {
+    console.error('Не удалось открыть папку с игрой:', err)
+  }
 }
 
 function findMatchingPendingDownload(targetGame: LibraryGame): DownloadItem | undefined {
@@ -617,7 +766,7 @@ onUnmounted(() => {
                   :disabled="!matchedGame"
                   @click="handlePlay"
                 >
-                  Играть
+                  {{ primaryButtonLabel }}
                 </BaseButton>
 
                 <div class="game-meta-stats">
@@ -655,8 +804,8 @@ onUnmounted(() => {
               <template v-else>
                 <!-- Состояние подготовки к запуску / установки -->
                 <div class="launching-status-container">
-                  <BaseButton variant="primary" size="lg" disabled>
-                    {{ isInstalling ? 'Установка игры' : 'Готовим к запуску' }}
+                  <BaseButton class="launching-action-btn" variant="primary" size="lg" disabled>
+                    {{ isInstallFlow ? 'Установка игры' : 'Готовим к запуску' }}
                   </BaseButton>
 
                   <div class="progress-block">
@@ -664,20 +813,40 @@ onUnmounted(() => {
                       {{ formatPercent(currentLaunchStep.progress) }}
                     </p>
                     <div class="progress-block-description">
-                      <p class="progress-label text-caption">{{ currentLaunchStep.title }}</p>
-                      <p class="progress-subtitle">{{ currentLaunchStep.subtitle }}</p>
+                      <p
+                        class="progress-label text-caption"
+                        :title="currentLaunchStep.title"
+                      >
+                        {{ currentLaunchStep.title }}
+                      </p>
+                      <p
+                        class="progress-subtitle"
+                        :title="currentLaunchStep.subtitle"
+                      >
+                        {{ currentLaunchStep.subtitle }}
+                      </p>
                     </div>
                   </div>
 
                   <template v-if="nextLaunchStep">
                     <span class="progress-separator">›</span>
                     <div class="progress-block no-active">
-                      <span class="progress-percent">
+                      <p class="progress-percent">
                         {{ formatPercent(nextLaunchStep.progress) }}
-                      </span>
+                      </p>
                       <div class="progress-block-description">
-                        <span class="progress-label text-caption">{{ nextLaunchStep.title }}</span>
-                        <span class="progress-subtitle">{{ nextLaunchStep.subtitle }}</span>
+                        <p
+                          class="progress-label text-caption"
+                          :title="nextLaunchStep.title"
+                        >
+                          {{ nextLaunchStep.title }}
+                        </p>
+                        <p
+                          class="progress-subtitle"
+                          :title="nextLaunchStep.subtitle"
+                        >
+                          {{ nextLaunchStep.subtitle }}
+                        </p>
                       </div>
                     </div>
                   </template>
@@ -724,6 +893,16 @@ onUnmounted(() => {
                 <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
                 Настройки игры
               </button>
+
+              <span class="separator">|</span>
+              <button
+                type="button"
+                class="text-action-btn text-body-medium"
+                @click="openDeleteModal"
+              >
+                <img src="@/assets/icons/stylized/Basket-Stylized.svg" alt="Delete" />
+                Удалить игру
+              </button>
             </template>
           </div>
         </div>
@@ -736,7 +915,6 @@ onUnmounted(() => {
         </div>
         <div class="section-body">
           <h3>Изолированная среда</h3>
-          <p class="section-text">Расположение изолированного слоя: {{ game.isolationPath }}</p>
           <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
           <button
             type="button"
@@ -766,6 +944,27 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <!-- Секция: Путь к папке с игрой -->
+      <section class="game-card-section">
+        <div class="section-icon-wrap">
+          <img src="@/assets/icons/stylized/Folder-Stylized.svg" alt="Путь к папке с игрой" />
+        </div>
+        <div class="section-body">
+          <h3>Путь к папке с игрой</h3>
+          <p class="section-text section-path-text" :title="game.folderPath || undefined">
+            {{ game.folderPath || 'Не указан' }}
+          </p>
+          <button
+            v-if="game.folderPath"
+            type="button"
+            class="link-btn"
+            @click="handleOpenGameFolder"
+          >
+            Перейти
+          </button>
+        </div>
+      </section>
+
       <!-- Секция: Об игре -->
       <section class="game-card-section">
         <div class="section-icon-wrap">
@@ -773,11 +972,13 @@ onUnmounted(() => {
         </div>
         <div class="section-body">
           <h3>Об игре</h3>
-          <div class="about-block">
-            <p>Разработчик: <span>{{ game.developer }}</span></p>
-            <p>Издатель: <span>{{ game.publisher }}</span></p>
-            <p>Установленная версия: <span>{{ game.version }}</span></p>
-            <p>Размер: <span>{{ game.size }}</span></p>
+          <div v-if="aboutMetaItems.length > 0" class="about-block">
+            <template v-for="(item, index) in aboutMetaItems" :key="item.label">
+              <span v-if="index > 0" class="separator">|</span>
+              <p class="about-meta-item text-body-small">
+                {{ item.label }}: <span>{{ item.value }}</span>
+              </p>
+            </template>
           </div>
           <p class="game-description-text">{{ game.description }}</p>
         </div>
@@ -786,6 +987,7 @@ onUnmounted(() => {
 
     <!-- Дровер настроек игры -->
     <GameSettingsDrawer
+      v-if="isStormManaged"
       v-model:open="isGameSettingsDrawerOpen"
       :game-id="game.id"
       :game-title="game.title"
@@ -798,6 +1000,28 @@ onUnmounted(() => {
       :focus-field="settingsFocusField"
       @save="handleSaveGameSettings"
     />
+
+    <!-- Модалка подтверждения удаления игры -->
+    <BaseModal
+      :is-open="isDeleteModalOpen"
+      :title="`Удалить «${game.title}»?`"
+      max-width="520px"
+      @close="closeDeleteModal"
+    >
+      <div class="delete-modal-actions">
+        <BaseButton
+          variant="secondary"
+          size="lg"
+          block
+          @click="handleConfirmDelete"
+        >
+          <template #icon>
+            <img src="@/assets/icons/stylized/Basket-Stylized.svg" alt="" />
+          </template>
+          Удалить игру
+        </BaseButton>
+      </div>
+    </BaseModal>
   </div>
 </template>
 
@@ -830,12 +1054,18 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 36px;
   flex: 1;
+  min-width: 0;
 }
 
 .game-hero-wrap {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+}
+
+.game-hero-wrap h1 {
+  overflow-wrap: anywhere;
 }
 
 .game-actions-row {
@@ -843,26 +1073,36 @@ onUnmounted(() => {
   align-items: center;
   gap: 32px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .game-meta-stats {
   display: flex;
   align-items: center;
   gap: 24px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .stats-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .stats-item-caption {
   color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.stats-item-value {
+  white-space: nowrap;
 }
 
 .separator {
   color: var(--color-border-primary);
+  flex-shrink: 0;
 }
 
 .game-sub-actions {
@@ -910,11 +1150,16 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 6px;
   flex: 1;
+  min-width: 0;
 }
 
 .section-text {
   color: var(--color-text-default);
   margin: 0;
+}
+
+.section-path-text {
+  overflow-wrap: anywhere;
 }
 
 .link-btn {
@@ -930,16 +1175,18 @@ onUnmounted(() => {
 
 .about-block {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
+  margin-top: 2px;
 }
 
-.about-block p {
-  color: var(--color-text-default);
+.about-meta-item {
+  color: var(--color-text-secondary);
   margin: 0;
 }
 
-.about-block span {
+.about-meta-item span {
   color: var(--color-text-default);
 }
 
@@ -952,9 +1199,15 @@ onUnmounted(() => {
 /* Состояние загрузки / подготовки к запуску */
 .launching-status-container {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 32px;
-  flex-wrap: wrap;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+
+.launching-action-btn {
+  flex-shrink: 0;
 }
 
 .progress-block {
@@ -962,6 +1215,8 @@ onUnmounted(() => {
   flex-direction: row;
   align-items: center;
   gap: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .progress-percent {
@@ -971,32 +1226,46 @@ onUnmounted(() => {
   line-height: 38px;
   letter-spacing: 1px;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .progress-block-description {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  flex: 1;
 }
 
 .progress-label {
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .progress-subtitle {
   color: var(--color-text-default);
   font-size: var(--font-size-body-small);
   line-height: var(--line-height-body-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .progress-separator {
   color: var(--color-text-secondary);
   font-size: 22px;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .no-active {
   opacity: 0.32;
+}
+
+.delete-modal-actions {
+  padding-bottom: 16px;
 }
 
 .launch-error-banner {
