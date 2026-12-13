@@ -1,34 +1,50 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import BaseEmptyState from '@/components/ui/BaseEmptyState.vue'
 import DownloadCard from '@/components/ui/DownloadCard.vue'
 import { useDownloads } from '@/composables/useDownloads'
+import basketIcon from '@/assets/icons/stylized/Basket-Stylized.svg'
+import downloadIcon from '@/assets/icons/stylized/Download-Stylized.svg'
 import pauseIcon from '@/assets/icons/stylized/Pause-Stylized.svg'
 import playIcon from '@/assets/icons/stylized/Play-Stylized.svg'
 
 const {
+  completedDownloads,
   activeDownload,
   queuedDownloads,
-  totalPendingCount,
+  totalDownloadsCount,
   isPaused,
   togglePauseAll,
+  removeDownload,
+  clearCompleted,
 } = useDownloads()
+
+const hasPendingDownloads = computed(
+  () => Boolean(activeDownload.value) || queuedDownloads.value.length > 0
+)
 </script>
 
 <template>
   <div class="downloads-view">
-    <div v-if="totalPendingCount === 0" class="downloads-empty">
-      <img
-        class="downloads-empty-icon"
-        src="@/assets/icons/stylized/Download-Stylized.svg"
-        alt=""
-      />
-      <p class="downloads-empty-text">Нет активных загрузок</p>
-    </div>
+    <BaseEmptyState
+      v-if="totalDownloadsCount === 0"
+      title="Нет активных загрузок"
+    >
+      <template #icon>
+        <img :src="downloadIcon" alt="" />
+      </template>
+    </BaseEmptyState>
 
     <template v-else>
       <!-- Заголовок страницы -->
       <h1>Загрузки</h1>
       <div class="section-header">
-        <button type="button" class="action-control-btn" @click="togglePauseAll">
+        <button
+          v-if="hasPendingDownloads"
+          type="button"
+          class="action-control-btn"
+          @click="togglePauseAll"
+        >
           <img
             class="action-control-icon"
             :src="isPaused ? playIcon : pauseIcon"
@@ -36,7 +52,40 @@ const {
           />
           {{ isPaused ? 'Возобновить загрузку' : 'Приостановить загрузку' }}
         </button>
+
+        <button
+          v-else
+          type="button"
+          class="action-control-btn"
+          @click="clearCompleted"
+        >
+          <img
+            class="action-control-icon"
+            :src="basketIcon"
+            alt="Очистить"
+          />
+          Очистить список
+        </button>
       </div>
+
+      <!-- Завершённые загрузки -->
+      <section v-if="completedDownloads.length > 0" class="downloads-section">
+        <h3 class="section-label">Завершено ({{ completedDownloads.length }})</h3>
+
+        <div class="downloads-list">
+          <DownloadCard
+            v-for="item in completedDownloads"
+            :key="item.id"
+            :title="item.title"
+            :date="item.date"
+            :subtitle="item.subtitle"
+            :size-label="item.sizeLabel"
+            :progress="item.progress"
+            :status="item.status"
+            @remove="removeDownload(item.id)"
+          />
+        </div>
+      </section>
 
       <!-- Активная загрузка -->
       <section v-if="activeDownload" class="downloads-section">
@@ -50,6 +99,7 @@ const {
             :size-label="activeDownload.sizeLabel"
             :progress="activeDownload.progress"
             :status="activeDownload.status"
+            @remove="removeDownload(activeDownload.id)"
           />
         </div>
       </section>
@@ -68,6 +118,7 @@ const {
             :size-label="item.sizeLabel"
             :progress="item.progress"
             :status="item.status"
+            @remove="removeDownload(item.id)"
           />
         </div>
       </section>
@@ -86,29 +137,6 @@ const {
   gap: 24px;
 }
 
-.downloads-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  text-align: center;
-  user-select: none;
-}
-
-.downloads-empty-icon {
-  width: 72px;
-  height: 72px;
-  object-fit: contain;
-}
-
-.downloads-empty-text {
-  font-size: var(--font-size-body-large);
-  line-height: var(--line-height-body-large);
-  color: var(--color-text-default);
-}
-
 .downloads-section {
   display: flex;
   flex-direction: column;
@@ -121,7 +149,7 @@ const {
   align-items: center;
 }
 
-/* Кнопка управления загрузкой (Приостановить / Возобновить) */
+/* Кнопка управления загрузками (Приостановить / Возобновить / Очистить) */
 .action-control-btn {
   display: inline-flex;
   align-items: center;

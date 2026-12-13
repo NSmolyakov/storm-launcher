@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import basketIcon from '@/assets/icons/stylized/Basket-Stylized.svg'
 import type { DownloadStatus } from '@/types/downloads'
 
 interface Props {
@@ -22,6 +23,14 @@ const props = withDefaults(defineProps<Props>(), {
   status: 'queued',
 })
 
+const emit = defineEmits<{
+  (e: 'remove'): void
+}>()
+
+const removeLabel = computed(() =>
+  props.status === 'completed' ? 'Удалить из списка' : 'Отменить загрузку'
+)
+
 const clampedProgress = computed(() => {
   const value = Number.isFinite(props.progress) ? props.progress : 0
   return Math.max(0, Math.min(100, value))
@@ -40,7 +49,13 @@ const formattedMeta = computed(() => {
 </script>
 
 <template>
-  <div class="download-card" :class="{ 'is-paused': status === 'paused' }">
+  <div
+    class="download-card"
+    :class="{
+      'is-paused': status === 'paused',
+      'is-queued': status === 'queued',
+    }"
+  >
     <div class="download-content">
       <!-- Проценты слева -->
       <div class="download-percent">
@@ -52,6 +67,17 @@ const formattedMeta = computed(() => {
         <h3 class="download-title">{{ title }}</h3>
         <p v-if="formattedMeta" class="download-meta">{{ formattedMeta }}</p>
       </div>
+
+      <!-- Кнопка удаления / отмены -->
+      <button
+        type="button"
+        class="download-remove-btn"
+        :title="removeLabel"
+        :aria-label="removeLabel"
+        @click="emit('remove')"
+      >
+        <img class="download-remove-icon" :src="basketIcon" alt="" />
+      </button>
     </div>
 
     <!-- Линия прогресса внизу карточки -->
@@ -85,6 +111,7 @@ const formattedMeta = computed(() => {
   align-items: center;
   gap: 24px;
   width: 100%;
+  min-width: 0;
   z-index: 1;
 }
 
@@ -97,6 +124,7 @@ const formattedMeta = computed(() => {
   color: var(--color-text-default);
   font-variant-numeric: tabular-nums;
   min-width: 108px;
+  flex-shrink: 0;
 }
 
 /* Инфо-блок */
@@ -105,6 +133,7 @@ const formattedMeta = computed(() => {
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -124,6 +153,33 @@ const formattedMeta = computed(() => {
   text-overflow: ellipsis;
 }
 
+/* Кнопка удаления / отмены */
+.download-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-default);
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.download-remove-btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.download-remove-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+
 /* Прогресс-бар на нижней границе */
 .progress-track {
   position: absolute;
@@ -131,7 +187,7 @@ const formattedMeta = computed(() => {
   left: 0;
   width: 100%;
   height: 3px;
-  background-color: transparent;
+  background-color: rgba(255, 255, 255, 0.18);
 }
 
 .progress-bar {
@@ -142,5 +198,9 @@ const formattedMeta = computed(() => {
 
 .download-card.is-paused .progress-bar {
   background-color: var(--color-surface-disabled);
+}
+
+.download-card.is-queued .progress-bar {
+  background-color: transparent;
 }
 </style>

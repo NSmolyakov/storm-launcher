@@ -140,8 +140,19 @@ const queuedDownloads = computed<DownloadItem[]>(() =>
   downloads.value.filter((item) => item.status === 'queued')
 )
 
+const completedDownloads = computed<DownloadItem[]>(() =>
+  downloads.value.filter((item) => item.status === 'completed')
+)
+
 const totalPendingCount = computed<number>(
   () => downloads.value.filter((item) => isPendingStatus(item.status)).length
+)
+
+const totalDownloadsCount = computed<number>(
+  () =>
+    completedDownloads.value.length +
+    (activeDownload.value ? 1 : 0) +
+    queuedDownloads.value.length
 )
 
 export function useDownloads() {
@@ -279,15 +290,21 @@ export function useDownloads() {
     promoteNextQueued()
   }
 
+  const clearCompleted = () => {
+    downloads.value = downloads.value.filter((entry) => entry.status !== 'completed')
+  }
+
   const isDownloadPending = (id: string): boolean => {
     return downloads.value.some((entry) => entry.id === id && isPendingStatus(entry.status))
   }
 
   return {
     downloads,
+    completedDownloads,
     activeDownload,
     queuedDownloads,
     totalPendingCount,
+    totalDownloadsCount,
     isPaused,
     completedSequence,
     isDownloadPending,
@@ -296,5 +313,6 @@ export function useDownloads() {
     updateDownloadProgress,
     completeDownload,
     removeDownload,
+    clearCompleted,
   }
 }
