@@ -1076,6 +1076,10 @@ onUnmounted(() => {
   min-width: 0;
 }
 
+.game-actions-row .base-button{
+ min-width: 280px;
+}
+
 .game-meta-stats {
   display: flex;
   align-items: center;
@@ -1207,6 +1211,7 @@ onUnmounted(() => {
 }
 
 .launching-action-btn {
+  min-width: 280px;
   flex-shrink: 0;
 }
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 withDefaults(
     defineProps<{
-      variant?: 'primary' | 'ghost' | 'secondary'
+      variant?: 'primary' | 'secondary' | 'ghost'
       size?: 'sm' | 'md' | 'lg'
+      iconPosition?: 'left' | 'right'
       disabled?: boolean
       loading?: boolean
       iconName?: string
@@ -11,6 +12,7 @@ withDefaults(
     {
       variant: 'primary',
       size: 'md',
+      iconPosition: 'left',
       disabled: false,
       loading: false,
       iconName: undefined,
@@ -32,24 +34,26 @@ const getIconUrl = (name: string) => {
       type="button"
       class="base-button"
       :class="[
-    `variant-${variant}`,
-    `size-${size}`,
-    {
-      'is-loading': loading,
-      'is-disabled': disabled,
-      'is-block': block
-    }
-  ]"
+      `variant-${variant}`,
+      `size-${size}`,
+      `icon-${iconPosition}`,
+      {
+        'is-loading': loading,
+        'is-disabled': disabled,
+        'is-block': block
+      }
+    ]"
       :disabled="disabled || loading"
+      :aria-busy="loading || undefined"
       @click="(e) => $emit('click', e)"
   >
-    <span v-if="($slots.icon || iconName) && !loading" class="btn-icon">
+    <span v-if="loading" class="btn-spinner" aria-hidden="true" />
+
+    <span v-else-if="$slots.icon || iconName" class="btn-icon" aria-hidden="true">
       <slot name="icon">
         <img :src="getIconUrl(iconName!)" alt="" />
       </slot>
     </span>
-
-    <span v-if="loading" class="btn-spinner"></span>
 
     <span class="btn-text">
       <slot>Button</slot>
@@ -62,39 +66,49 @@ const getIconUrl = (name: string) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
+  max-width: 100%;
   font-family: inherit;
   font-weight: 400;
-  border-radius: var(--radius-accent);
+  white-space: nowrap;
+  border-radius: var(--radius-accent, 8px);
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
-  position: relative;
   text-decoration: none;
+  position: relative;
+  transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      opacity 0.15s ease,
+      transform 0.1s ease;
+}
+
+.base-button.icon-right {
+  flex-direction: row-reverse;
 }
 
 /* Размеры */
 .size-sm {
   height: 32px;
   padding: 0 12px;
-  font-size: var(--font-size-body-small);
+  font-size: var(--font-size-body-small, 12px);
 }
 
 .size-md {
   height: 40px;
   padding: 0 16px;
-  font-size: var(--font-size-body-medium);
+  font-size: var(--font-size-body-medium, 14px);
 }
 
 .size-lg {
   height: 52px;
   padding: 0 20px;
-  font-size: var(--font-size-body-large);
-  min-width: 260px;
+  font-size: var(--font-size-body-large, 16px);
 }
 
-/* Primary Вариант */
+/* Primary: акцентный синий */
 .variant-primary:not(:disabled):not(.is-disabled) {
   background-color: var(--color-surface-accent);
   color: var(--color-text-inverse);
@@ -105,10 +119,26 @@ const getIconUrl = (name: string) => {
 }
 
 .variant-primary:not(:disabled):not(.is-disabled):active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
-/* Ghost Вариант */
+/* Secondary: тёмная кнопка под макет настроек/слоёв */
+.variant-secondary:not(:disabled):not(.is-disabled) {
+  background-color: var(--color-surface-soft);
+  border-color: var(--color-border-secondary);
+  color: var(--color-text-default);
+}
+
+.variant-secondary:not(:disabled):not(.is-disabled):hover {
+  background-color: var(--color-surface-medium);
+  border-color: var(--color-border-default);
+}
+
+.variant-secondary:not(:disabled):not(.is-disabled):active {
+  transform: scale(0.98);
+}
+
+/* Ghost: лёгкое действие без рамки */
 .variant-ghost:not(:disabled):not(.is-disabled) {
   background-color: transparent;
   color: var(--color-text-secondary);
@@ -123,52 +153,49 @@ const getIconUrl = (name: string) => {
   transform: scale(0.98);
 }
 
-/* Secondary Вариант */
-.variant-secondary:not(:disabled):not(.is-disabled) {
-  background-color: var(--color-surface-soft);
-  color: var(--color-text-inverse);
-}
-
-.variant-secondary:not(:disabled):not(.is-disabled):hover {
-  background-color: var(--color-surface-medium);
-  border-color: var(--color-border-secondary);
-}
-
-.variant-secondary:not(:disabled):not(.is-disabled):active {
-  transform: scale(0.98);
-}
-
-/* Disabled Состояние */
+/* Disabled для всех вариантов */
 .base-button:disabled,
 .base-button.is-disabled {
   cursor: not-allowed;
-  transform: none !important;
+  transform: none;
   pointer-events: none;
 }
 
-.variant-primary.is-disabled,
-.variant-primary:disabled {
+.variant-primary:disabled,
+.variant-primary.is-disabled {
   background-color: var(--color-surface-disabled);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--color-text-inverse);
+  opacity: 0.65;
 }
 
-.variant-primary.is-disabled .btn-icon img,
-.variant-primary:disabled .btn-icon img {
-  opacity: 0.6;
+.variant-secondary:disabled,
+.variant-secondary.is-disabled {
+  background-color: var(--color-surface-soft);
+  border-color: var(--color-border-secondary);
+  color: var(--color-text-secondary);
+  opacity: 0.55;
 }
 
-.variant-ghost.is-disabled,
-.variant-ghost:disabled {
+.variant-ghost:disabled,
+.variant-ghost.is-disabled {
+  background-color: transparent;
+  color: var(--color-text-secondary);
   opacity: 0.4;
 }
 
 /* Иконка */
 .btn-icon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.size-lg .btn-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .btn-icon img {
@@ -177,15 +204,38 @@ const getIconUrl = (name: string) => {
   object-fit: contain;
 }
 
-/* На всю ширину контейнера */
+.variant-primary .btn-icon img {
+  filter: brightness(0) invert(1);
+}
+
+.variant-secondary .btn-icon img,
+.variant-ghost .btn-icon img {
+  filter: brightness(0) saturate(100%) invert(91%) sepia(10%) saturate(336%) hue-rotate(344deg) brightness(96%) contrast(91%);
+}
+
+.variant-secondary:disabled .btn-icon img,
+.variant-secondary.is-disabled .btn-icon img,
+.variant-ghost:disabled .btn-icon img,
+.variant-ghost.is-disabled .btn-icon img {
+  opacity: 0.6;
+}
+
+/* Текст */
+.btn-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* На всю ширину */
 .base-button.is-block {
   display: flex;
   width: 100%;
-  min-width: 0;
 }
 
-/* Спиннер при загрузке */
+/* Спиннер */
 .btn-spinner {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   border: 2px solid currentColor;
@@ -199,5 +249,4 @@ const getIconUrl = (name: string) => {
     transform: rotate(360deg);
   }
 }
-
 </style>

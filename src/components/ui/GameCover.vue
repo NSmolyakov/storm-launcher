@@ -63,6 +63,6 @@ const computedCoverUrl = computed(() => {
   text-align: center;
   font-size: var(--font-size-body-small);
   color: var(--color-text-default, #888);
-  background: var(--color-surface-default, #1a1a1a);
+  background: var(--color-surface-strong, #1a1a1a);
 }
 </style>
