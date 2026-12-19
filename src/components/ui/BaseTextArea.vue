@@ -52,7 +52,7 @@ defineEmits<{
 }
 
 .textarea-label {
-  font-size: 16px;
+  font-size: var(--font-size-body-medium, 18px);
   font-weight: 400;
   color: var(--color-text-default);
 }
@@ -62,7 +62,7 @@ defineEmits<{
   display: flex;
   width: 100%;
   background-color: var(--color-surface-medium);
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-default, 8px);
   transition: border-color 0.2s ease, background-color 0.2s ease;
   box-sizing: border-box;

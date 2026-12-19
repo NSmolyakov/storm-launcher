@@ -5,27 +5,40 @@ interface Props {
   placeholder?: string
   type?: string
   disabled?: boolean
+  iconName?: string
+  iconClickable?: boolean
+  iconAriaLabel?: string
 }
 
 withDefaults(defineProps<Props>(), {
   label: '',
   placeholder: '',
   type: 'text',
-  disabled: false
+  disabled: false,
+  iconName: undefined,
+  iconClickable: false,
+  iconAriaLabel: 'Action'
 })
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
-  (e: 'icon-click'): void
+  (e: 'icon-click', event: MouseEvent): void
 }>()
+
+const getIconUrl = (name: string) => {
+  return new URL(`../../assets/icons/stylized/${name}-Stylized.svg`, import.meta.url).href
+}
+
+const handleIconClick = (e: MouseEvent) => {
+  if (!e.currentTarget) return
+  emit('icon-click', e)
+}
 </script>
 
 <template>
   <div class="base-input-wrapper" :class="{ 'is-disabled': disabled }">
-    <!-- Лейбл сверху (если передан) -->
     <label v-if="label" class="input-label">{{ label }}</label>
 
-    <!-- Контейнер самого инпута и иконки -->
     <div class="input-container">
       <input
           :type="type"
@@ -36,10 +49,28 @@ defineEmits<{
           @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       />
 
-      <!-- Слот или триггер для иконки справа (например, обзор файла) -->
-      <div v-if="$slots.icon" class="input-icon" @click="$emit('icon-click')">
-        <slot name="icon" />
-      </div>
+      <button
+          v-if="($slots.icon || iconName) && iconClickable"
+          type="button"
+          class="input-icon is-button"
+          :disabled="disabled"
+          :aria-label="iconAriaLabel"
+          @click="handleIconClick"
+      >
+        <slot name="icon">
+          <img :src="getIconUrl(iconName!)" alt="" aria-hidden="true" />
+        </slot>
+      </button>
+
+      <span
+          v-else-if="$slots.icon || iconName"
+          class="input-icon"
+          aria-hidden="true"
+      >
+        <slot name="icon">
+          <img :src="getIconUrl(iconName!)" alt="" />
+        </slot>
+      </span>
     </div>
   </div>
 </template>
@@ -54,11 +85,12 @@ defineEmits<{
 
 .base-input-wrapper.is-disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .input-label {
-  font-size: var(--font-size-body-large);
+  font-size: var(--font-size-body-medium, 14px);
+  line-height: var(--line-height-body-medium, 20px);
   color: var(--color-text-default);
 }
 
@@ -67,15 +99,16 @@ defineEmits<{
   display: flex;
   align-items: center;
   width: 100%;
+  min-height: 48px;
   background-color: var(--color-surface-medium);
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-default, 8px);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   box-sizing: border-box;
 }
 
 .input-container:hover:not(:has(input:disabled)) {
-  border-color: var(--color-border-inverse);
+  border-color: var(--color-border-default);
 }
 
 .input-container:focus-within {
@@ -84,13 +117,14 @@ defineEmits<{
 }
 
 .input-element {
-  width: 100%;
-  height: 48px;
+  flex: 1;
+  min-width: 0;
+  height: 46px;
   padding: 0 16px;
   background: transparent;
   border: none;
   outline: none;
-  font-size: var(--font-size-body-medium, 18px);
+  font-size: var(--font-size-body-medium, 16px);
   line-height: var(--line-height-body-medium, 24px);
   color: var(--color-text-default);
   font-family: inherit;
@@ -102,16 +136,42 @@ defineEmits<{
 }
 
 .input-icon {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding-right: 16px;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-right: 14px;
   color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: color 0.2s ease;
 }
 
-.input-icon:hover {
+.input-icon.is-button {
+  width: 36px;
+  height: 36px;
+  margin-right: 6px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: calc(var(--radius-default, 8px) - 2px);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.input-icon.is-button:hover:not(:disabled) {
   color: var(--color-text-default);
+  background-color: var(--color-surface-soft);
+}
+
+.input-icon :deep(svg),
+.input-icon img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+}
+
+.input-container:has(.input-icon) .input-element {
+  padding-right: 8px;
 }
 </style>

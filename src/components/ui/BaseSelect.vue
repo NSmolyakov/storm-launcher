@@ -12,12 +12,14 @@ interface Props {
   label?: string
   placeholder?: string
   disabled?: boolean
+  iconName?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   label: '',
   placeholder: 'Выберите значение',
-  disabled: false
+  disabled: false,
+  iconName: undefined
 })
 
 const emit = defineEmits<{
@@ -28,10 +30,28 @@ const emit = defineEmits<{
 const isOpen = ref(false)
 const selectRef = ref<HTMLElement | null>(null)
 
-// Находим лейбл выбранной опции для отображения в триггере
+const icons = import.meta.glob('../../assets/icons/stylized/*.svg', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>
+
+const getIconUrl = (name: string) => {
+  const cleanName = name.replace(/-(Styled|Dark|Light)$/i, '')
+  return (
+      icons[`../../assets/icons/stylized/${cleanName}-Styled.svg`] ??
+      icons[`../../assets/icons/stylized/${cleanName}.svg`] ??
+      ''
+  )
+}
+
 const selectedLabel = computed(() => {
   const option = props.options.find(opt => opt.value === props.modelValue)
   return option ? option.label : ''
+})
+
+const chevronSrc = computed(() => {
+  if (!props.iconName) return ''
+  return getIconUrl(props.iconName)
 })
 
 const toggleOpen = () => {
@@ -45,7 +65,6 @@ const selectOption = (option: Option) => {
   isOpen.value = false
 }
 
-// Закрытие по клику вне компонента
 const handleClickOutside = (event: MouseEvent) => {
   if (selectRef.value && !selectRef.value.contains(event.target as Node)) {
     isOpen.value = false
@@ -63,34 +82,40 @@ onUnmounted(() => {
 
 <template>
   <div ref="selectRef" class="base-select-wrapper" :class="{ 'is-disabled': disabled }">
-    <!-- Лейбл сверху -->
     <label v-if="label" class="select-label">{{ label }}</label>
 
-    <!-- Основной триггер селекта -->
     <div
         class="select-trigger"
         :class="{ 'is-open': isOpen }"
         @click="toggleOpen"
     >
-      <span :class="{ 'is-placeholder': !selectedLabel }">
+      <span class="select-value" :class="{ 'is-placeholder': !selectedLabel }">
         {{ selectedLabel || placeholder }}
       </span>
 
-      <!-- Иконка шеврона (меняет направление при открытии) -->
-      <svg
-          class="select-chevron"
-          :class="{ 'rotated': isOpen }"
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-      >
-        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <span class="select-chevron" :class="{ rotated: isOpen }" aria-hidden="true">
+        <slot name="icon">
+          <img v-if="chevronSrc" :src="chevronSrc" alt="" />
+          <svg
+              v-else
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+                d="M4 6l4 4 4-4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            />
+          </svg>
+        </slot>
+      </span>
     </div>
 
-    <!-- Выпадающий список опций -->
     <transition name="dropdown">
       <div v-if="isOpen" class="select-dropdown">
         <div
@@ -119,11 +144,12 @@ onUnmounted(() => {
 
 .base-select-wrapper.is-disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .select-label {
-  font-size: 16px;
+  font-size: var(--font-size-body-medium, 14px);
+  line-height: var(--line-height-body-medium, 20px);
   font-weight: 400;
   color: var(--color-text-default);
 }
@@ -132,22 +158,22 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   height: 48px;
   padding: 0 16px;
   background-color: var(--color-surface-medium);
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-default, 8px);
   cursor: pointer;
-  /* Крупный базовый текст 18px по дизайн-системе */
-  font-size: var(--font-size-body-medium, 18px);
+  font-size: var(--font-size-body-medium, 16px);
   line-height: var(--line-height-body-medium, 24px);
   color: var(--color-text-default);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   box-sizing: border-box;
 }
 
-.select-trigger:hover:not(.is-disabled) {
-  border-color: var(--color-border-inverse);
+.select-trigger:hover {
+  border-color: var(--color-border-default);
 }
 
 .select-trigger.is-open {
@@ -155,37 +181,63 @@ onUnmounted(() => {
   background-color: var(--color-surface-soft);
 }
 
+.select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .is-placeholder {
   color: var(--color-text-secondary);
 }
 
 .select-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
   color: var(--color-text-secondary);
-  transition: transform 0.2s ease;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.select-trigger:hover .select-chevron,
+.select-trigger.is-open .select-chevron {
+  color: var(--color-text-default);
 }
 
 .select-chevron.rotated {
   transform: rotate(180deg);
 }
 
-/* Выпадающий список */
+.select-chevron img,
+.select-chevron :deep(svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .select-dropdown {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
   background-color: var(--color-surface-default);
-  border: 1px solid var(--color-border-primary);
+  border: 1px solid var(--color-border-secondary);
   border-radius: var(--radius-default, 8px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
   z-index: 100;
-  overflow: hidden;
   box-sizing: border-box;
 }
 
 .select-option {
   padding: 12px 16px;
-  font-size: var(--font-size-body-medium, 18px);
+  font-size: var(--font-size-body-medium, 16px);
   line-height: var(--line-height-body-medium, 24px);
   color: var(--color-text-default);
   cursor: pointer;
@@ -201,7 +253,6 @@ onUnmounted(() => {
   color: var(--color-text-inverse);
 }
 
-/* Анимация появления списка */
 .dropdown-enter-active,
 .dropdown-leave-active {
   transition: opacity 0.15s ease, transform 0.15s ease;

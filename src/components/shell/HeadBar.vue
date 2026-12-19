@@ -17,7 +17,7 @@ const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistory()
           title="Назад"
           @click="goBack"
         >
-          <img src="@/assets/icons/stylized/ArrowAltLeft.svg" alt="" />
+          <img src="../../assets/icons/stylized/ArrowAltLeft-Stylized.svg" alt="" />
         </button>
         <button
           type="button"
@@ -27,7 +27,7 @@ const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistory()
           title="Вперёд"
           @click="goForward"
         >
-          <img src="@/assets/icons/stylized/ArrowAltRight.svg" alt="" />
+          <img src="../../assets/icons/stylized/ArrowAltRight-Stylized.svg" alt="" />
         </button>
       </div>
 

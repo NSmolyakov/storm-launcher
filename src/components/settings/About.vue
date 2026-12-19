@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import logoSrc from '@/assets/logos/storm-launcher.svg'
 
-const appVersion = ref('ver. 0.0.1-alpha')
+const appVersion = ref('ver. 0.1-pre-alpha')
 </script>
 
 <template>

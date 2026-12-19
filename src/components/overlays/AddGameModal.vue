@@ -36,7 +36,7 @@ const GENERIC_EXECUTABLE_NAMES = new Set([
 
 const modeSegments: Array<{ label: string; value: AddGameMode }> = [
   { label: 'Установщик', value: 'installer' },
-  { label: 'Распакованная игра', value: 'unpacked' },
+  { label: 'Исполняемый файл', value: 'unpacked' },
 ]
 
 const platformOptions: Array<{ label: string; value: GamePlatform }> = [
@@ -63,7 +63,7 @@ const fallbackGameInputRef = ref<HTMLInputElement | null>(null)
 let unlistenDragDrop: UnlistenFn | null = null
 
 const pathFieldLabel = computed(() =>
-  addMode.value === 'installer' ? 'Путь к установщику' : 'Путь к игре'
+  addMode.value === 'installer' ? 'Путь к установщику' : 'Путь к исполняемому файлу'
 )
 
 function detectPlatformFromPath(filePath: string): GamePlatform {
@@ -368,31 +368,15 @@ onUnmounted(() => {
         :items="modeSegments"
         @update:model-value="handleModeChange"
       />
-
       <BaseInput
-        v-model="gamePath"
-        :label="pathFieldLabel"
-        placeholder="home/admin/..."
-        @icon-click="openGameFilePicker(true)"
-      >
-        <template #icon>
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 7C3 5.89543 3.89543 5 5 5H9.58579C9.851 5 10.1054 5.10536 10.2929 5.29289L12 7H19C20.1046 7 21 7.89543 21 9V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </template>
-      </BaseInput>
+          v-model="gamePath"
+          :label="pathFieldLabel"
+          placeholder="home/admin/..."
+          iconName="Folder"
+          iconClickable
+          iconAriaLabel="Выбрать файл"
+          @icon-click="openGameFilePicker(true)"
+      />
 
       <BaseSelect
         :model-value="selectedPlatform"
@@ -452,7 +436,7 @@ onUnmounted(() => {
 .add-game-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   flex: 1 0 auto;
   min-height: 0;
   border-radius: var(--radius-default);
