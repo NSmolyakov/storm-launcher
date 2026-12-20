@@ -1,3 +1,4 @@
+mod autostart;
 mod compatibility;
 mod heroic;
 mod launcher;
@@ -12,6 +13,8 @@ pub fn run() {
         .manage(compatibility::DownloadManagerState::default())
         .manage(launcher::RunningGamesState::default())
         .invoke_handler(tauri::generate_handler![
+            autostart::get_autostart_enabled,
+            autostart::set_autostart_enabled,
             compatibility::get_compatibility_layers,
             compatibility::remove_compatibility_layer,
             compatibility::fetch_remote_compatibility_layers,

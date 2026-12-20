@@ -1,16 +1,51 @@
 <script setup lang="ts">
-import {ref} from "vue";
-import BaseCheckbox from "@/components/ui/BaseCheckbox.vue";
+import { onMounted, ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 
 const launchOnStartup = ref(false)
+const isLoading = ref(true)
+const isSaving = ref(false)
+
+async function loadAutostartState() {
+  isLoading.value = true
+  try {
+    launchOnStartup.value = await invoke<boolean>('get_autostart_enabled')
+  } catch (err) {
+    console.error('Не удалось загрузить состояние автозапуска:', err)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function handleAutostartChange(nextValue: boolean) {
+  const previousValue = !nextValue
+  launchOnStartup.value = nextValue
+  isSaving.value = true
+  try {
+    await invoke('set_autostart_enabled', { enabled: nextValue })
+  } catch (err) {
+    console.error('Не удалось обновить автозапуск:', err)
+    launchOnStartup.value = previousValue
+  } finally {
+    isSaving.value = false
+  }
+}
+
+onMounted(() => {
+  loadAutostartState()
+})
 </script>
 
 <template>
   <div class="settings-section">
     <div class="settings-group">
       <BaseCheckbox
-          label="Запускать лаунчер при запуске системы"
-          v-model="launchOnStartup" />
+          label="Автозапуск лаунчера при старте системы"
+          :model-value="launchOnStartup"
+          :disabled="isLoading || isSaving"
+          @change="handleAutostartChange"
+      />
     </div>
   </div>
 </template>
