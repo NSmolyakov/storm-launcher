@@ -43,6 +43,11 @@ interface LaunchErrorPayload {
   error: string
 }
 
+interface GameExitedPayload {
+  gameId: string
+  exitCode?: number | null
+}
+
 const route = useRoute()
 const router = useRouter()
 const {
@@ -61,6 +66,8 @@ const { downloads, completedSequence } = useDownloads()
 const compatibilityLayers = ref<CompatibilityLayer[]>([])
 const layersLoaded = ref(false)
 const isLaunching = ref(false)
+const isRunning = ref(false)
+const isStopping = ref(false)
 const launchError = ref<{ step?: string; message: string } | null>(null)
 const waitingDownloadId = ref<string | null>(null)
 const waitingDownloadAction = ref<'launch' | 'install'>('launch')
@@ -94,6 +101,8 @@ function clearLaunchResetTimer() {
 function resetLaunchState() {
   clearLaunchResetTimer()
   isLaunching.value = false
+  isRunning.value = false
+  isStopping.value = false
   launchError.value = null
   waitingDownloadId.value = null
   waitingDownloadAction.value = 'launch'
@@ -103,6 +112,7 @@ function resetLaunchState() {
 
 watch(gameId, () => {
   resetLaunchState()
+  void syncRunningState()
 })
 
 const matchedGame = computed(() => {
@@ -283,6 +293,7 @@ const game = computed(() => {
 
 const sourceInfo = computed(() => resolveGameSource(game.value.source))
 const isStormManaged = computed(() => sourceInfo.value.isStormManaged)
+const isRunningStormGame = computed(() => isStormManaged.value && isRunning.value)
 const isInstalling = computed(() => isGameInstalling(game.value.id))
 const isInstallFlow = computed(
   () => isInstalling.value || (isLaunching.value && waitingDownloadAction.value === 'install')
@@ -331,8 +342,51 @@ async function fetchCompatibilityLayers() {
 }
 
 function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
+  if (isRunningStormGame.value) return
   settingsFocusField.value = focusField
   isGameSettingsDrawerOpen.value = true
+}
+
+watch(isRunningStormGame, (running) => {
+  if (running && isGameSettingsDrawerOpen.value) {
+    isGameSettingsDrawerOpen.value = false
+  }
+})
+
+async function syncRunningState() {
+  const id = game.value.id
+  if (!id || !isStormManaged.value) {
+    isRunning.value = false
+    return
+  }
+  try {
+    const running = await invoke<boolean>('is_game_running', { gameId: id })
+    if (game.value.id === id) {
+      isRunning.value = Boolean(running)
+    }
+  } catch {
+    // Игнорируем вне среды Tauri
+  }
+}
+
+async function handleForceStop() {
+  if (!isRunningStormGame.value || isStopping.value || !game.value.id) return
+  isStopping.value = true
+  launchError.value = null
+  try {
+    const stopped = await invoke<boolean>('force_stop_game', { gameId: game.value.id })
+    if (!stopped) {
+      isRunning.value = false
+    }
+  } catch (err) {
+    const message = typeof err === 'string' ? err : err instanceof Error ? err.message : String(err)
+    launchError.value = {
+      step: 'Завершение игры',
+      message,
+    }
+  } finally {
+    isStopping.value = false
+  }
 }
 
 watch(isGameSettingsDrawerOpen, (isOpen) => {
@@ -461,11 +515,15 @@ async function invokeLaunchBackend(
       launchArgs: targetGame.launchArgs?.trim() || targetGame.launchOptions?.trim() || null,
     })
 
-    clearLaunchResetTimer()
-    launchResetTimer = setTimeout(() => {
-      isLaunching.value = false
-      nextLaunchStep.value = null
-    }, 1000)
+    if (isStormManaged.value) {
+      await syncRunningState()
+    } else {
+      clearLaunchResetTimer()
+      launchResetTimer = setTimeout(() => {
+        isLaunching.value = false
+        nextLaunchStep.value = null
+      }, 1000)
+    }
   } catch (err) {
     clearLaunchResetTimer()
     isLaunching.value = false
@@ -551,7 +609,7 @@ async function handleInstall() {
 
 async function handlePlay() {
   const targetGame = matchedGame.value
-  if (!targetGame || isBusy.value) return
+  if (!targetGame || isBusy.value || isRunningStormGame.value) return
 
   clearLaunchResetTimer()
   launchError.value = null
@@ -694,9 +752,23 @@ onMounted(async () => {
         }
         nextLaunchStep.value = null
         clearLaunchResetTimer()
-        launchResetTimer = setTimeout(() => {
+        if (isStormManaged.value) {
           isLaunching.value = false
-        }, 1000)
+          isRunning.value = true
+          isGameSettingsDrawerOpen.value = false
+        } else {
+          launchResetTimer = setTimeout(() => {
+            isLaunching.value = false
+          }, 1000)
+        }
+      }),
+      await listen<GameExitedPayload>('game-exited', (event) => {
+        if (event.payload.gameId !== game.value.id) return
+        clearLaunchResetTimer()
+        isRunning.value = false
+        isStopping.value = false
+        isLaunching.value = false
+        nextLaunchStep.value = null
       }),
       await listen<LaunchErrorPayload>('launch-error', (event) => {
         if (event.payload.gameId !== game.value.id) return
@@ -715,6 +787,7 @@ onMounted(async () => {
   }
 
   await fetchCompatibilityLayers()
+  await syncRunningState()
   tryTriggerAutoInstall()
 })
 
@@ -757,7 +830,16 @@ onUnmounted(() => {
             <div class="game-actions-row">
               <template v-if="!isBusy">
                 <BaseButton
-                  v-if="isUninstalled"
+                  v-if="isRunningStormGame"
+                  variant="primary"
+                  size="lg"
+                  disabled
+                >
+                  Запущено
+                </BaseButton>
+
+                <BaseButton
+                  v-else-if="isUninstalled"
                   variant="primary"
                   size="lg"
                   icon-name="Download"
@@ -893,25 +975,40 @@ onUnmounted(() => {
             </button>
 
             <template v-if="isStormManaged">
-              <span class="separator">|</span>
-              <button
-                type="button"
-                class="text-action-btn text-body-medium"
-                @click="openGameSettingsDrawer(null)"
-              >
-                <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
-                Настройки игры
-              </button>
+              <template v-if="isRunningStormGame">
+                <span class="separator">|</span>
+                <button
+                  type="button"
+                  class="text-action-btn text-body-medium"
+                  :disabled="isStopping"
+                  @click="handleForceStop"
+                >
+                  <img src="@/assets/icons/stylized/Close-Stylized.svg" alt="Force close" />
+                  Принудительно завершить
+                </button>
+              </template>
 
-              <span class="separator">|</span>
-              <button
-                type="button"
-                class="text-action-btn text-body-medium"
-                @click="openDeleteModal"
-              >
-                <img src="@/assets/icons/stylized/Basket-Stylized.svg" alt="Delete" />
-                Удалить игру
-              </button>
+              <template v-else>
+                <span class="separator">|</span>
+                <button
+                  type="button"
+                  class="text-action-btn text-body-medium"
+                  @click="openGameSettingsDrawer(null)"
+                >
+                  <img src="@/assets/icons/stylized/Settings-Stylized.svg" alt="Settings" />
+                  Настройки игры
+                </button>
+
+                <span class="separator">|</span>
+                <button
+                  type="button"
+                  class="text-action-btn text-body-medium"
+                  @click="openDeleteModal"
+                >
+                  <img src="@/assets/icons/stylized/Basket-Stylized.svg" alt="Delete" />
+                  Удалить игру
+                </button>
+              </template>
             </template>
           </div>
         </div>
@@ -926,6 +1023,7 @@ onUnmounted(() => {
           <h3>Изолированная среда</h3>
           <p class="section-text">Выбранный слой совместимости: {{ game.protonVersion }}</p>
           <button
+            v-if="!isRunningStormGame"
             type="button"
             class="link-btn"
             @click="openGameSettingsDrawer('proton')"
@@ -944,6 +1042,7 @@ onUnmounted(() => {
           <h3>Дополнительные параметры запуска</h3>
           <p class="section-text">{{ game.launchArgsSummary }}</p>
           <button
+            v-if="!isRunningStormGame"
             type="button"
             class="link-btn"
             @click="openGameSettingsDrawer('launch-params')"
@@ -1025,7 +1124,7 @@ onUnmounted(() => {
           @click="handleConfirmDelete"
         >
           <template #icon>
-            <img src="@/assets/icons/stylized/Basket-Stylized.svg" alt="" />
+            <img src="@/assets/icons/neutrals/Basket-Neutral.svg" alt="Delete" />
           </template>
           Удалить игру
         </BaseButton>
@@ -1343,4 +1442,5 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
 }
+
 </style>

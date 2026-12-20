@@ -10,6 +10,7 @@ mod tray;
 pub fn run() {
     tauri::Builder::default()
         .manage(compatibility::DownloadManagerState::default())
+        .manage(launcher::RunningGamesState::default())
         .invoke_handler(tauri::generate_handler![
             compatibility::get_compatibility_layers,
             compatibility::remove_compatibility_layer,
@@ -28,6 +29,8 @@ pub fn run() {
             launcher::launch_game,
             launcher::install_game,
             launcher::open_game_folder,
+            launcher::is_game_running,
+            launcher::force_stop_game,
         ])
         .setup(|app| {
             tray::setup_tray(app.handle())?;

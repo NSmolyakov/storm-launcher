@@ -1,12 +1,13 @@
 use crate::models::{CompatibilityLayer, Game, InstallGameResult};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 const WINDOWS_EXTENSIONS: [&str; 3] = [".exe", ".msi", ".bat"];
 const PREFIX_LAYER_MARKER: &str = ".storm-proton-layer";
@@ -46,6 +47,198 @@ struct LaunchErrorEvent {
     stage: String,
     step_title: String,
     error: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GameExitedEvent {
+    game_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit_code: Option<i32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RunningGameProcess {
+    pid: u32,
+    pgid: u32,
+}
+
+#[derive(Default)]
+pub struct RunningGamesState {
+    processes: Mutex<HashMap<String, RunningGameProcess>>,
+}
+
+impl RunningGamesState {
+    fn lock_processes(&self) -> std::sync::MutexGuard<'_, HashMap<String, RunningGameProcess>> {
+        self.processes.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn register(&self, game_id: &str, pid: u32) {
+        self.lock_processes().insert(
+            game_id.to_string(),
+            RunningGameProcess { pid, pgid: pid },
+        );
+    }
+
+    fn get(&self, game_id: &str) -> Option<RunningGameProcess> {
+        self.lock_processes().get(game_id).cloned()
+    }
+
+    fn is_running(&self, game_id: &str) -> bool {
+        self.lock_processes().contains_key(game_id)
+    }
+
+    fn remove_if_pid(&self, game_id: &str, pid: u32) -> bool {
+        let mut guard = self.lock_processes();
+        if guard.get(game_id).is_some_and(|entry| entry.pid == pid) {
+            guard.remove(game_id);
+            return true;
+        }
+        false
+    }
+}
+
+fn emit_game_exited(app: &AppHandle, game_id: &str, exit_code: Option<i32>) {
+    let _ = app.emit(
+        "game-exited",
+        GameExitedEvent {
+            game_id: game_id.to_string(),
+            exit_code,
+        },
+    );
+}
+
+fn configure_process_group(cmd: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = cmd;
+    }
+}
+
+#[cfg(unix)]
+fn send_signal(signal_flag: &str, target: &str) -> bool {
+    Command::new("kill")
+        .arg(signal_flag)
+        .arg("--")
+        .arg(target)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+#[cfg(unix)]
+fn is_process_group_alive(pgid: u32) -> bool {
+    if pgid == 0 {
+        return false;
+    }
+    send_signal("-0", &format!("-{pgid}"))
+}
+
+#[cfg(unix)]
+fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
+    if entry.pid == 0 || entry.pgid == 0 {
+        return Err("Некорректный идентификатор процесса".into());
+    }
+
+    let pgid_target = format!("-{}", entry.pgid);
+    let pid_target = entry.pid.to_string();
+
+    if !send_signal("-TERM", &pgid_target) {
+        let _ = send_signal("-TERM", &pid_target);
+    }
+
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(100));
+        if !is_process_group_alive(entry.pgid) {
+            return Ok(());
+        }
+    }
+
+    if !send_signal("-KILL", &pgid_target) {
+        let _ = send_signal("-KILL", &pid_target);
+    }
+
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
+    let status = Command::new("taskkill")
+        .args(["/PID", &entry.pid.to_string(), "/T", "/F"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| format!("Не удалось завершить процесс игры: {e}"))?;
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("Не удалось завершить процесс игры (код {status})"))
+    }
+}
+
+fn spawn_exit_monitor(app: AppHandle, game_id: String, mut child: std::process::Child) {
+    let pid = child.id();
+    let state = app.state::<RunningGamesState>();
+    state.register(&game_id, pid);
+
+    std::thread::spawn(move || {
+        let exit_code = child.wait().ok().and_then(|status| status.code());
+        let state = app.state::<RunningGamesState>();
+        state.remove_if_pid(&game_id, pid);
+        emit_game_exited(&app, &game_id, exit_code);
+    });
+}
+
+#[tauri::command]
+pub fn is_game_running(
+    state: State<'_, RunningGamesState>,
+    game_id: String,
+) -> Result<bool, String> {
+    let trimmed = game_id.trim();
+    if trimmed.is_empty() {
+        return Ok(false);
+    }
+    Ok(state.is_running(trimmed))
+}
+
+#[tauri::command]
+pub async fn force_stop_game(
+    app: AppHandle,
+    state: State<'_, RunningGamesState>,
+    game_id: String,
+) -> Result<bool, String> {
+    let trimmed = game_id.trim().to_string();
+    let Some(entry) = state.get(&trimmed) else {
+        return Ok(false);
+    };
+
+    tokio::task::spawn_blocking(move || terminate_process_group(&entry))
+        .await
+        .map_err(|e| format!("Ошибка завершения процесса игры: {e}"))??;
+
+    for _ in 0..3 {
+        if !state.is_running(&trimmed) {
+            return Ok(true);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    if let Some(current) = state.get(&trimmed) {
+        if state.remove_if_pid(&trimmed, current.pid) {
+            emit_game_exited(&app, &trimmed, None);
+        }
+    }
+
+    Ok(true)
 }
 
 #[cfg(unix)]
@@ -863,6 +1056,7 @@ async fn spawn_and_verify_runner(
     cmd.stdin(Stdio::null())
         .stdout(stdout_stdio)
         .stderr(stderr_stdio);
+    configure_process_group(&mut cmd);
 
     let mut child = match cmd.spawn() {
         Ok(child) => child,
@@ -877,7 +1071,7 @@ async fn spawn_and_verify_runner(
         }
     };
 
-    let mut exited_early = false;
+    let mut exited_early_code: Option<Option<i32>> = None;
     for _ in 0..5 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if let Ok(Some(status)) = child.try_wait() {
@@ -898,15 +1092,13 @@ async fn spawn_and_verify_runner(
                     error_msg,
                 );
             }
-            exited_early = true;
+            exited_early_code = Some(status.code());
             break;
         }
     }
 
-    if !exited_early {
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
+    if exited_early_code.is_none() {
+        spawn_exit_monitor(app.clone(), game_id.to_string(), child);
     }
 
     emit_progress(
@@ -919,6 +1111,10 @@ async fn spawn_and_verify_runner(
         None,
     );
     emit_started(app, game_id, "Запуск исполняемого файла", exe_name);
+
+    if let Some(code) = exited_early_code {
+        emit_game_exited(app, game_id, code);
+    }
 
     Ok(())
 }
@@ -1654,6 +1850,7 @@ pub async fn install_game(
 #[tauri::command]
 pub async fn launch_game(
     app: AppHandle,
+    running_state: State<'_, RunningGamesState>,
     game: Game,
     compatibility_layer: Option<CompatibilityLayer>,
     launch_args: Option<String>,
@@ -1753,6 +1950,16 @@ pub async fn launch_game(
         return Ok(());
     }
 
+    if running_state.is_running(&game.id) {
+        return emit_error_and_err(
+            &app,
+            &game.id,
+            "launch",
+            "Запуск исполняемого файла",
+            "Игра уже запущена.".into(),
+        );
+    }
+
     if is_windows_game(&game) {
         return launch_windows_proton(&app, &game, compatibility_layer, launch_args).await;
     }
@@ -1804,14 +2011,20 @@ pub async fn launch_game(
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        if let Err(err) = cmd.spawn() {
-            return emit_error_and_err(
-                &app,
-                &game.id,
-                "launch",
-                "Запуск исполняемого файла",
-                format!("Не удалось запустить '{}': {err}", game.title),
-            );
+        configure_process_group(&mut cmd);
+        match cmd.spawn() {
+            Ok(child) => {
+                spawn_exit_monitor(app.clone(), game.id.clone(), child);
+            }
+            Err(err) => {
+                return emit_error_and_err(
+                    &app,
+                    &game.id,
+                    "launch",
+                    "Запуск исполняемого файла",
+                    format!("Не удалось запустить '{}': {err}", game.title),
+                );
+            }
         }
     } else if let Err(err) = open_with_xdg(&game.executable_path) {
         return emit_error_and_err(&app, &game.id, "launch", "Запуск исполняемого файла", err);
@@ -2179,5 +2392,50 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn running_games_state_respects_pid_ownership() {
+        let state = RunningGamesState::default();
+        assert!(!state.is_running("game-1"));
+
+        state.register("game-1", 101);
+        assert!(state.is_running("game-1"));
+        assert_eq!(
+            state.get("game-1"),
+            Some(RunningGameProcess {
+                pid: 101,
+                pgid: 101
+            })
+        );
+
+        // Stale PID must not remove a newer process entry.
+        assert!(!state.remove_if_pid("game-1", 99));
+        assert!(state.is_running("game-1"));
+
+        assert!(state.remove_if_pid("game-1", 101));
+        assert!(!state.is_running("game-1"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn terminate_process_group_stops_child_tree() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "sleep 30 & wait"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        configure_process_group(&mut cmd);
+
+        let mut child = cmd.spawn().unwrap();
+        let entry = RunningGameProcess {
+            pid: child.id(),
+            pgid: child.id(),
+        };
+
+        assert!(is_process_group_alive(entry.pgid));
+        terminate_process_group(&entry).unwrap();
+        let _ = child.wait();
+        assert!(!is_process_group_alive(entry.pgid));
     }
 }
