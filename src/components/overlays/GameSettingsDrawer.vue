@@ -348,7 +348,6 @@ function handleSave() {
             <BaseButton
               variant="secondary"
               size="md"
-              icon-name="List"
               @click="handleOpenLogs"
             >
               Показать

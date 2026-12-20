@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import logoSrc from '@/assets/logos/storm-launcher.svg'
 
-const appVersion = ref('ver. 0.1-pre-alpha')
+const appVersion = ref('Version: 0.1-pre-alpha')
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const appVersion = ref('ver. 0.1-pre-alpha')
       <!-- Описание -->
       <div class="app-description" />
       <p class="text-body-medium ">
-        Данная версия создана для тестирования и сбора обратной связи
+        Ранняя версия приложения
       </p>
       <p class="text-body-medium">
         Разработчик: Nikolai Smolyakov

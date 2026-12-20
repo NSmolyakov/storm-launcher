@@ -51,7 +51,7 @@ const getIconUrl = (name: string) => {
 
     <span v-else-if="$slots.icon || iconName" class="btn-icon" aria-hidden="true">
       <slot name="icon">
-        <img :src="getIconUrl(iconName!)" alt="" />
+        <img :src="getIconUrl(iconName!)" alt="icon" />
       </slot>
     </span>
 
@@ -186,13 +186,13 @@ const getIconUrl = (name: string) => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 
 .size-lg .btn-icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .btn-icon img {
