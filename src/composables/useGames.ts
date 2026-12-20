@@ -192,7 +192,7 @@ function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
         cover: game.cover ?? null,
         installStatus,
         compatibilityLayer: storedSettings?.compatibilityLayer ?? game.compatibilityLayer,
-        launchArgs: storedSettings?.launchArgs ?? game.launchArgs,
+        launchArgs: storedSettings?.launchArgs ?? game.launchArgs ?? game.launchOptions,
         isFavorite: favoriteIds.value.has(game.id),
     }
 }
@@ -491,6 +491,9 @@ export function useGames() {
         const patch: Partial<Game> = {
             compatibilityLayer: nextLayer,
             launchArgs: nextArgs,
+        }
+        if (settings.launchArgs !== undefined && nextArgs === undefined && currentGame?.launchOptions) {
+            patch.launchOptions = undefined
         }
 
         if (settings.executablePath !== undefined) {

@@ -18,6 +18,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'close'): void
+  (e: 'after-enter'): void
 }>()
 
 const close = () => {
@@ -48,7 +49,7 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="drawer">
+    <Transition name="drawer" @after-enter="emit('after-enter')">
       <div
           v-if="open"
           class="base-drawer-backdrop"

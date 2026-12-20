@@ -19,7 +19,7 @@ const props = withDefaults(
     gameId?: string
     gameTitle?: string
     protonVersion?: string
-    launchParams?: string
+    launchArgs?: string
     executablePath?: string
     discoveredExes?: string[]
     cover?: string | null
@@ -30,7 +30,7 @@ const props = withDefaults(
     gameId: '',
     gameTitle: '',
     protonVersion: '',
-    launchParams: 'Отсутствуют',
+    launchArgs: '',
     executablePath: '',
     discoveredExes: () => [],
     cover: null,
@@ -45,7 +45,7 @@ const emit = defineEmits<{
     e: 'save',
     payload: {
       protonVersion: string
-      launchParams: string
+      launchArgs: string
       executablePath: string
       cover: string | null
     }
@@ -67,21 +67,20 @@ const protonOptions = computed<DropdownOption[]>(() => {
 })
 
 const draftProton = ref('')
-const draftLaunchParams = ref('')
+const draftLaunchArgs = ref('')
 const draftExecutablePath = ref('')
 const draftCover = ref<string | null>(null)
 const customPickedExes = ref<string[]>([])
 const isPickingFile = ref(false)
+const hasEntered = ref(false)
 
-const protonFieldRef = ref<HTMLElement | { focus?: () => void; $el?: HTMLElement } | null>(null)
-const launchParamsFieldRef = ref<HTMLElement | { focus?: () => void; $el?: HTMLElement } | null>(null)
-const executableFieldRef = ref<HTMLElement | { focus?: () => void; $el?: HTMLElement } | null>(null)
+const protonSelectRef = ref<{ focus?: () => void } | null>(null)
+const launchArgsInputRef = ref<{ focus?: () => void } | null>(null)
+const executableSelectRef = ref<{ focus?: () => void } | null>(null)
 const fallbackExeInputRef = ref<HTMLInputElement | null>(null)
 const fallbackCoverInputRef = ref<HTMLInputElement | null>(null)
 
-const normalizedInitialParams = computed(() =>
-  props.launchParams === 'Отсутствуют' ? '' : props.launchParams
-)
+const normalizedInitialArgs = computed(() => props.launchArgs.trim())
 
 const defaultLayerId = computed(() => {
   const defaultLayer = props.compatibilityLayers.find((layer) => layer.isDefault)
@@ -147,7 +146,7 @@ const exeOptions = computed<DropdownOption[]>(() => {
 const isDirty = computed(() => {
   return (
     draftProton.value !== initialLayerId.value ||
-    draftLaunchParams.value.trim() !== normalizedInitialParams.value.trim() ||
+    draftLaunchArgs.value.trim() !== normalizedInitialArgs.value ||
     draftExecutablePath.value.trim() !== (props.executablePath ?? '').trim() ||
     (draftCover.value ?? null) !== (props.cover ?? null)
   )
@@ -155,43 +154,29 @@ const isDirty = computed(() => {
 
 function syncDraftFromProps() {
   draftProton.value = initialLayerId.value
-  draftLaunchParams.value = normalizedInitialParams.value
+  draftLaunchArgs.value = normalizedInitialArgs.value
   draftExecutablePath.value = (props.executablePath ?? '').trim()
   draftCover.value = props.cover ?? null
   customPickedExes.value = []
-}
-
-function focusTargetElement(
-  target: HTMLElement | { focus?: () => void; $el?: HTMLElement } | null
-) {
-  if (!target) return
-
-  if (typeof (target as { focus?: () => void }).focus === 'function') {
-    ;(target as { focus: () => void }).focus()
-    return
-  }
-
-  const root = (target as { $el?: HTMLElement }).$el ?? (target as HTMLElement)
-  const focusable = root?.querySelector<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  )
-  focusable?.focus()
 }
 
 async function applyRequestedFocus() {
   if (!props.open || !props.focusField) return
 
   await nextTick()
-  setTimeout(() => {
-    if (!props.open) return
-    if (props.focusField === 'proton') {
-      focusTargetElement(protonFieldRef.value)
-    } else if (props.focusField === 'launch-params') {
-      focusTargetElement(launchParamsFieldRef.value)
-    } else if (props.focusField === 'executable') {
-      focusTargetElement(executableFieldRef.value)
-    }
-  }, 60)
+  if (!props.open) return
+  if (props.focusField === 'proton') {
+    protonSelectRef.value?.focus?.()
+  } else if (props.focusField === 'launch-params') {
+    launchArgsInputRef.value?.focus?.()
+  } else if (props.focusField === 'executable') {
+    executableSelectRef.value?.focus?.()
+  }
+}
+
+function handleDrawerAfterEnter() {
+  hasEntered.value = true
+  void applyRequestedFocus()
 }
 
 async function browseExecutableFile() {
@@ -284,8 +269,10 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      hasEntered.value = false
       syncDraftFromProps()
-      void applyRequestedFocus()
+    } else {
+      hasEntered.value = false
     }
   }
 )
@@ -293,7 +280,7 @@ watch(
 watch(
   () => props.focusField,
   () => {
-    if (props.open) {
+    if (props.open && hasEntered.value) {
       void applyRequestedFocus()
     }
   }
@@ -302,7 +289,7 @@ watch(
 function handleSave() {
   emit('save', {
     protonVersion: draftProton.value,
-    launchParams: draftLaunchParams.value.trim() || 'Отсутствуют',
+    launchArgs: draftLaunchArgs.value.trim(),
     executablePath: draftExecutablePath.value.trim(),
     cover: draftCover.value,
   })
@@ -315,29 +302,33 @@ function handleSave() {
     :open="props.open"
     title="Настройки игры"
     @update:open="emit('update:open', $event)"
+    @after-enter="handleDrawerAfterEnter"
   >
     <div class="game-settings-drawer">
       <div class="game-settings-fields">
-        <div ref="protonFieldRef" class="settings-field">
+        <div class="settings-field">
           <label class="settings-label text-body-medium">Слой совместимости</label>
           <BaseSelect
+            ref="protonSelectRef"
             v-model="draftProton"
             :options="protonOptions"
             placeholder="Выберите слой совместимости"
           />
         </div>
 
-        <div ref="launchParamsFieldRef" class="settings-field">
+        <div class="settings-field">
           <label class="settings-label text-body-medium">Параметры запуска</label>
           <BaseInput
-            v-model="draftLaunchParams"
-            placeholder="Параметры запуска"
+            ref="launchArgsInputRef"
+            v-model="draftLaunchArgs"
+            placeholder="KEY=VALUE %command% --arg"
           />
         </div>
 
-        <div ref="executableFieldRef" class="settings-field">
+        <div class="settings-field">
           <label class="settings-label text-body-medium">Exe для запуска</label>
           <BaseSelect
+            ref="executableSelectRef"
             :model-value="draftExecutablePath"
             :options="exeOptions"
             placeholder="Не выбран"

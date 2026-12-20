@@ -29,6 +29,7 @@ const emit = defineEmits<{
 
 const isOpen = ref(false)
 const selectRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLElement | null>(null)
 
 const icons = import.meta.glob('../../assets/icons/stylized/*.svg', {
   eager: true,
@@ -59,6 +60,22 @@ const toggleOpen = () => {
   isOpen.value = !isOpen.value
 }
 
+const handleTriggerKeydown = (event: KeyboardEvent) => {
+  if (props.disabled) return
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    toggleOpen()
+  } else if (event.key === 'Escape' && isOpen.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    isOpen.value = false
+  }
+}
+
+defineExpose({
+  focus: () => triggerRef.value?.focus(),
+})
+
 const selectOption = (option: Option) => {
   emit('update:modelValue', option.value)
   emit('change', option.value)
@@ -85,9 +102,15 @@ onUnmounted(() => {
     <label v-if="label" class="select-label">{{ label }}</label>
 
     <div
+        ref="triggerRef"
         class="select-trigger"
         :class="{ 'is-open': isOpen }"
+        role="combobox"
+        :aria-expanded="isOpen"
+        :aria-disabled="disabled || undefined"
+        :tabindex="disabled ? -1 : 0"
         @click="toggleOpen"
+        @keydown="handleTriggerKeydown"
     >
       <span class="select-value" :class="{ 'is-placeholder': !selectedLabel }">
         {{ selectedLabel || placeholder }}
@@ -174,6 +197,12 @@ onUnmounted(() => {
 
 .select-trigger:hover {
   border-color: var(--color-border-default);
+}
+
+.select-trigger:focus,
+.select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-border-primary);
 }
 
 .select-trigger.is-open {

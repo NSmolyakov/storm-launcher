@@ -3,7 +3,6 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { openPath } from '@tauri-apps/plugin-opener'
 import { useGames, type LibraryGame } from '@/composables/useGames'
 import { useDownloads } from '@/composables/useDownloads'
 import { resolveGameSource } from '@/utils/gameSource'
@@ -241,7 +240,7 @@ const game = computed(() => {
   const resolvedLayerName =
     selectedCompatibilityLayer.value?.name ??
     (configuredLayer || 'Не выбран')
-  const rawArgs = base?.launchArgs?.trim() || base?.launchOptions?.trim()
+  const launchArgs = base?.launchArgs?.trim() || base?.launchOptions?.trim() || ''
   const folderPath = deriveFolderPath(base?.installPath, base?.executablePath)
 
   return {
@@ -266,8 +265,8 @@ const game = computed(() => {
       : base?.executablePath || 'Не указан',
     protonVersion: resolvedLayerName,
     protonLayerId: selectedCompatibilityLayer.value?.id ?? configuredLayer ?? '',
-    launchParams: rawArgs || 'Отсутствуют',
-    rawLaunchArgs: rawArgs ?? '',
+    launchArgs,
+    launchArgsSummary: launchArgs || 'Отсутствуют',
     developer: base?.developer?.trim() || null,
     publisher: base?.publisher?.trim() || null,
     version: base?.version?.trim() || null,
@@ -336,17 +335,22 @@ function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
   isGameSettingsDrawerOpen.value = true
 }
 
+watch(isGameSettingsDrawerOpen, (isOpen) => {
+  if (!isOpen) {
+    settingsFocusField.value = null
+  }
+})
+
 function handleSaveGameSettings(payload: {
   protonVersion: string
-  launchParams: string
+  launchArgs: string
   executablePath: string
   cover: string | null
 }) {
   if (!game.value.id) return
-  const normalizedArgs = payload.launchParams === 'Отсутствуют' ? '' : payload.launchParams.trim()
   updateGameSettings(game.value.id, {
     compatibilityLayer: payload.protonVersion,
-    launchArgs: normalizedArgs,
+    launchArgs: payload.launchArgs.trim(),
     executablePath: payload.executablePath,
     cover: payload.cover,
   })
@@ -377,9 +381,14 @@ async function handleOpenGameFolder() {
   const folderPath = game.value.folderPath
   if (!folderPath) return
   try {
-    await openPath(folderPath)
+    await invoke('open_game_folder', { path: folderPath })
   } catch (err) {
+    const message = typeof err === 'string' ? err : err instanceof Error ? err.message : String(err)
     console.error('Не удалось открыть папку с игрой:', err)
+    launchError.value = {
+      step: 'Открытие папки с игрой',
+      message,
+    }
   }
 }
 
@@ -449,7 +458,7 @@ async function invokeLaunchBackend(
     await invoke('launch_game', {
       game: targetGame,
       compatibilityLayer: layer,
-      launchArgs: targetGame.launchArgs?.trim() || null,
+      launchArgs: targetGame.launchArgs?.trim() || targetGame.launchOptions?.trim() || null,
     })
 
     clearLaunchResetTimer()
@@ -933,7 +942,7 @@ onUnmounted(() => {
         </div>
         <div class="section-body">
           <h3>Дополнительные параметры запуска</h3>
-          <p class="section-text">{{ game.launchParams }}</p>
+          <p class="section-text">{{ game.launchArgsSummary }}</p>
           <button
             type="button"
             class="link-btn"
@@ -992,7 +1001,7 @@ onUnmounted(() => {
       :game-id="game.id"
       :game-title="game.title"
       :proton-version="game.protonLayerId"
-      :launch-params="game.launchParams"
+      :launch-args="game.launchArgs"
       :executable-path="game.executablePath"
       :discovered-exes="game.discoveredExes"
       :cover="game.cover"

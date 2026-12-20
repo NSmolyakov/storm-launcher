@@ -204,13 +204,24 @@ fn find_umu_run() -> Option<PathBuf> {
     find_umu_run_with(path_var.as_deref(), home_dir.as_deref())
 }
 
-fn open_launch_log(log_path: &Path) -> Result<(Stdio, Stdio), String> {
-    let stdout_file = OpenOptions::new()
+fn open_launch_log(log_path: &Path, launch_summary: Option<&str>) -> Result<(Stdio, Stdio), String> {
+    use std::io::Write;
+
+    let mut stdout_file = OpenOptions::new()
         .create(true)
         .write(true)
         .truncate(true)
         .open(log_path)
         .map_err(|e| format!("Не удалось создать файл журнала '{}': {e}", log_path.display()))?;
+
+    if let Some(summary) = launch_summary {
+        stdout_file
+            .write_all(summary.as_bytes())
+            .map_err(|e| format!("Не удалось записать заголовок журнала '{}': {e}", log_path.display()))?;
+        stdout_file
+            .flush()
+            .map_err(|e| format!("Не удалось сбросить буфер журнала '{}': {e}", log_path.display()))?;
+    }
 
     let stderr_file = stdout_file
         .try_clone()
@@ -277,13 +288,58 @@ fn resolve_steam_compat_client_path() -> Result<PathBuf, String> {
     Ok(fallback)
 }
 
-fn parse_launch_args(raw: Option<&str>) -> Result<Vec<String>, String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParsedToken {
+    value: String,
+    first_unquoted_eq: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParsedLaunchOptions {
+    envs: Vec<(String, String)>,
+    wrapper_args: Vec<String>,
+    game_args: Vec<String>,
+    used_command_placeholder: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ResolvedLaunchCommand {
+    program: String,
+    args: Vec<String>,
+    envs: Vec<(String, String)>,
+    overridden_env_keys: Vec<String>,
+    used_command_placeholder: bool,
+    used_wrapper: bool,
+}
+
+fn is_valid_env_key(key: &str) -> bool {
+    let mut chars = key.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn set_env_entry(envs: &mut Vec<(String, String)>, key: String, value: String) -> bool {
+    if let Some((_, existing_value)) = envs.iter_mut().find(|(k, _)| k == &key) {
+        *existing_value = value;
+        return true;
+    }
+    envs.push((key, value));
+    false
+}
+
+fn tokenize_launch_options(raw: Option<&str>) -> Result<Vec<ParsedToken>, String> {
     let Some(input) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(Vec::new());
     };
 
-    let mut args = Vec::new();
+    let mut tokens = Vec::new();
     let mut current = String::new();
+    let mut first_unquoted_eq: Option<usize> = None;
     let mut in_single_quote = false;
     let mut in_double_quote = false;
     let mut escaped = false;
@@ -291,6 +347,9 @@ fn parse_launch_args(raw: Option<&str>) -> Result<Vec<String>, String> {
 
     for ch in input.chars() {
         if escaped {
+            if in_double_quote && !matches!(ch, '"' | '\\' | '$' | '`' | '\n') {
+                current.push('\\');
+            }
             current.push(ch);
             escaped = false;
             token_started = true;
@@ -317,10 +376,17 @@ fn parse_launch_args(raw: Option<&str>) -> Result<Vec<String>, String> {
 
         if ch.is_whitespace() && !in_single_quote && !in_double_quote {
             if token_started {
-                args.push(std::mem::take(&mut current));
+                tokens.push(ParsedToken {
+                    value: std::mem::take(&mut current),
+                    first_unquoted_eq: first_unquoted_eq.take(),
+                });
                 token_started = false;
             }
             continue;
+        }
+
+        if ch == '=' && !in_single_quote && !in_double_quote && first_unquoted_eq.is_none() {
+            first_unquoted_eq = Some(current.len());
         }
 
         current.push(ch);
@@ -336,10 +402,299 @@ fn parse_launch_args(raw: Option<&str>) -> Result<Vec<String>, String> {
     }
 
     if token_started {
-        args.push(current);
+        tokens.push(ParsedToken {
+            value: current,
+            first_unquoted_eq,
+        });
     }
 
-    Ok(args)
+    Ok(tokens)
+}
+
+fn split_env_assignment(token: &ParsedToken) -> Option<(String, String)> {
+    let eq_idx = token.first_unquoted_eq?;
+    let key = &token.value[..eq_idx];
+    if !is_valid_env_key(key) {
+        return None;
+    }
+    let val = &token.value[eq_idx + 1..];
+    Some((key.to_string(), val.to_string()))
+}
+
+fn parse_launch_options(raw: Option<&str>) -> Result<ParsedLaunchOptions, String> {
+    let tokens = tokenize_launch_options(raw)?;
+    let mut envs = Vec::new();
+    let mut idx = 0;
+
+    while idx < tokens.len() {
+        if let Some((key, value)) = split_env_assignment(&tokens[idx]) {
+            set_env_entry(&mut envs, key, value);
+            idx += 1;
+        } else {
+            break;
+        }
+    }
+
+    let remaining = &tokens[idx..];
+    let command_positions: Vec<usize> = remaining
+        .iter()
+        .enumerate()
+        .filter_map(|(i, token)| (token.value == "%command%").then_some(i))
+        .collect();
+
+    if command_positions.len() > 1 {
+        return Err(
+            "Некорректные параметры запуска: %command% указан более одного раза".into(),
+        );
+    }
+
+    if let Some(&cmd_idx) = command_positions.first() {
+        let wrapper_args = remaining[..cmd_idx]
+            .iter()
+            .map(|t| t.value.clone())
+            .collect();
+        let game_args = remaining[cmd_idx + 1..]
+            .iter()
+            .map(|t| t.value.clone())
+            .collect();
+        Ok(ParsedLaunchOptions {
+            envs,
+            wrapper_args,
+            game_args,
+            used_command_placeholder: true,
+        })
+    } else {
+        // Deterministic fallback when %command% is omitted:
+        // leading KEY=VALUE pairs become env vars; remaining tokens are appended as game args.
+        let game_args = remaining.iter().map(|t| t.value.clone()).collect();
+        Ok(ParsedLaunchOptions {
+            envs,
+            wrapper_args: Vec::new(),
+            game_args,
+            used_command_placeholder: false,
+        })
+    }
+}
+
+fn resolve_launch_command(
+    base_program: &str,
+    base_args: &[String],
+    default_envs: &[(&str, String)],
+    parsed: &ParsedLaunchOptions,
+) -> ResolvedLaunchCommand {
+    let mut envs: Vec<(String, String)> = default_envs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), v.clone()))
+        .collect();
+    let mut overridden_env_keys = Vec::new();
+
+    for (key, value) in &parsed.envs {
+        if set_env_entry(&mut envs, key.clone(), value.clone())
+            && !overridden_env_keys.contains(key)
+        {
+            overridden_env_keys.push(key.clone());
+        }
+    }
+
+    let (program, args, used_wrapper) = if let Some((wrapper_bin, wrapper_rest)) =
+        parsed.wrapper_args.split_first()
+    {
+        let mut expanded = Vec::with_capacity(
+            wrapper_rest.len() + 1 + base_args.len() + parsed.game_args.len(),
+        );
+        expanded.extend(wrapper_rest.iter().cloned());
+        expanded.push(base_program.to_string());
+        expanded.extend(base_args.iter().cloned());
+        expanded.extend(parsed.game_args.iter().cloned());
+        (wrapper_bin.clone(), expanded, true)
+    } else {
+        let mut direct_args = Vec::with_capacity(base_args.len() + parsed.game_args.len());
+        direct_args.extend(base_args.iter().cloned());
+        direct_args.extend(parsed.game_args.iter().cloned());
+        (base_program.to_string(), direct_args, false)
+    };
+
+    ResolvedLaunchCommand {
+        program,
+        args,
+        envs,
+        overridden_env_keys,
+        used_command_placeholder: parsed.used_command_placeholder,
+        used_wrapper,
+    }
+}
+
+fn is_sensitive_env_key(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    const SENSITIVE_MARKERS: [&str; 11] = [
+        "TOKEN",
+        "SECRET",
+        "PASSWORD",
+        "PASSWD",
+        "API_KEY",
+        "APIKEY",
+        "COOKIE",
+        "AUTH",
+        "CREDENTIAL",
+        "SESSION",
+        "PRIVATE_KEY",
+    ];
+    SENSITIVE_MARKERS.iter().any(|marker| upper.contains(marker))
+}
+
+fn value_looks_sensitive(value: &str) -> bool {
+    let trimmed = value.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("bearer ") {
+        return true;
+    }
+    if let Some(scheme_pos) = trimmed.find("://") {
+        let rest = &trimmed[scheme_pos + 3..];
+        let authority = rest.split('/').next().unwrap_or(rest);
+        if authority.contains('@') && authority.contains(':') {
+            return true;
+        }
+    }
+    false
+}
+
+fn escape_log_text(raw: &str) -> String {
+    raw.replace('\r', "\\r").replace('\n', "\\n")
+}
+
+fn format_log_value(raw: &str) -> String {
+    let escaped = escape_log_text(raw);
+    if escaped.is_empty() || escaped.chars().any(char::is_whitespace) {
+        format!("\"{}\"", escaped.replace('"', "\\\""))
+    } else {
+        escaped
+    }
+}
+
+fn sanitize_env_value(key: &str, value: &str) -> String {
+    if is_sensitive_env_key(key) || value_looks_sensitive(value) {
+        "<redacted>".to_string()
+    } else {
+        format_log_value(value)
+    }
+}
+
+fn format_launch_summary(
+    runner_name: &str,
+    resolved: &ResolvedLaunchCommand,
+    cwd: Option<&Path>,
+) -> String {
+    let mode = if resolved.used_command_placeholder {
+        if resolved.used_wrapper {
+            "%command% (wrapper)"
+        } else {
+            "%command%"
+        }
+    } else {
+        "direct"
+    };
+
+    let mut lines = Vec::new();
+    lines.push("[storm-launcher] launch summary".to_string());
+    lines.push(format!("runner: {runner_name}"));
+    lines.push(format!("mode: {mode}"));
+    lines.push(format!("program: {}", format_log_value(&resolved.program)));
+
+    if resolved.args.is_empty() {
+        lines.push("args: []".to_string());
+    } else {
+        let formatted_args: Vec<String> =
+            resolved.args.iter().map(|a| format_log_value(a)).collect();
+        lines.push(format!("args: [{}]", formatted_args.join(", ")));
+    }
+
+    if let Some(dir) = cwd {
+        lines.push(format!(
+            "cwd: {}",
+            format_log_value(&dir.to_string_lossy())
+        ));
+    }
+
+    if !resolved.overridden_env_keys.is_empty() {
+        lines.push(format!(
+            "env_overrides: [{}]",
+            resolved.overridden_env_keys.join(", ")
+        ));
+    }
+
+    if resolved.envs.is_empty() {
+        lines.push("env: []".to_string());
+    } else {
+        lines.push("env:".to_string());
+        for (key, value) in &resolved.envs {
+            lines.push(format!("  {}={}", key, sanitize_env_value(key, value)));
+        }
+    }
+
+    lines.push("---".to_string());
+    let mut output = lines.join("\n");
+    output.push('\n');
+    output
+}
+
+fn build_process_command(resolved: &ResolvedLaunchCommand, cwd: Option<&Path>) -> Command {
+    let mut cmd = Command::new(&resolved.program);
+    cmd.args(&resolved.args);
+    for (key, value) in &resolved.envs {
+        cmd.env(key, value);
+    }
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    cmd
+}
+
+fn resolve_game_folder_path(raw: &str, home_dir: Option<&Path>) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Путь к папке с игрой не указан".into());
+    }
+
+    let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
+        let Some(home) = home_dir else {
+            return Err("Не удалось определить домашнюю директорию пользователя".into());
+        };
+        home.join(rest)
+    } else if trimmed == "~" {
+        let Some(home) = home_dir else {
+            return Err("Не удалось определить домашнюю директорию пользователя".into());
+        };
+        home.to_path_buf()
+    } else {
+        PathBuf::from(trimmed)
+    };
+
+    if !expanded.exists() {
+        return Err(format!("Папка с игрой не найдена: {}", expanded.display()));
+    }
+
+    let target_dir = if expanded.is_file() {
+        expanded
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| format!("Не удалось определить папку для файла: {}", expanded.display()))?
+    } else {
+        expanded
+    };
+
+    if !target_dir.is_dir() {
+        return Err(format!("Указанный путь не является папкой: {}", target_dir.display()));
+    }
+
+    Ok(fs::canonicalize(&target_dir).unwrap_or(target_dir))
+}
+
+#[tauri::command]
+pub fn open_game_folder(path: String) -> Result<(), String> {
+    let home_dir = dirs::home_dir();
+    let folder = resolve_game_folder_path(&path, home_dir.as_deref())?;
+    let folder_str = folder.to_string_lossy();
+    open_with_xdg(&folder_str)
 }
 
 fn estimate_prefix_progress(pfx_dir: &Path, prefix_dir: &Path) -> u8 {
@@ -496,8 +851,9 @@ async fn spawn_and_verify_runner(
     runner_name: &str,
     mut cmd: Command,
     log_path: &Path,
+    launch_summary: Option<&str>,
 ) -> Result<(), String> {
-    let (stdout_stdio, stderr_stdio) = match open_launch_log(log_path) {
+    let (stdout_stdio, stderr_stdio) = match open_launch_log(log_path, launch_summary) {
         Ok(handles) => handles,
         Err(err) => {
             return emit_error_and_err(app, game_id, "launch", "Запуск исполняемого файла", err);
@@ -622,8 +978,8 @@ async fn launch_windows_proton(
         );
     }
 
-    let parsed_args = match parse_launch_args(launch_args.as_deref()) {
-        Ok(args) => args,
+    let parsed_options = match parse_launch_options(launch_args.as_deref()) {
+        Ok(options) => options,
         Err(err) => {
             return emit_error_and_err(app, &game.id, "launch", "Разбор параметров запуска", err);
         }
@@ -694,17 +1050,19 @@ async fn launch_windows_proton(
             None,
         );
 
-        let mut cmd = Command::new(&umu_run_path);
-        cmd.arg(exe_path)
-            .args(&parsed_args)
-            .env("PROTONPATH", layer_path)
-            .env("WINEPREFIX", &pfx_dir)
-            .env("GAMEID", "0")
-            .env("STORE", "none");
-
-        if let Some(parent) = exe_path.parent() {
-            cmd.current_dir(parent);
-        }
+        let base_program = umu_run_path.to_string_lossy().into_owned();
+        let base_args = vec![exe_path.to_string_lossy().into_owned()];
+        let default_envs = [
+            ("PROTONPATH", layer_path.to_string()),
+            ("WINEPREFIX", pfx_dir.to_string_lossy().into_owned()),
+            ("GAMEID", "0".to_string()),
+            ("STORE", "none".to_string()),
+        ];
+        let resolved =
+            resolve_launch_command(&base_program, &base_args, &default_envs, &parsed_options);
+        let cwd = exe_path.parent();
+        let summary = format_launch_summary("umu-run", &resolved, cwd);
+        let cmd = build_process_command(&resolved, cwd);
 
         return spawn_and_verify_runner(
             app,
@@ -714,6 +1072,7 @@ async fn launch_windows_proton(
             "umu-run",
             cmd,
             &log_path,
+            Some(&summary),
         )
         .await;
     }
@@ -762,18 +1121,25 @@ async fn launch_windows_proton(
         None,
     );
 
-    let mut cmd = Command::new(&proton_bin);
-    cmd.arg("run")
-        .arg(exe_path)
-        .args(&parsed_args)
-        .env("STEAM_COMPAT_DATA_PATH", &prefix_dir)
-        .env("STEAM_COMPAT_CLIENT_INSTALL_PATH", &client_install_path)
-        .env("SteamAppId", "0")
-        .env("SteamGameId", "0");
-
-    if let Some(parent) = exe_path.parent() {
-        cmd.current_dir(parent);
-    }
+    let base_program = proton_bin.to_string_lossy().into_owned();
+    let base_args = vec!["run".to_string(), exe_path.to_string_lossy().into_owned()];
+    let default_envs = [
+        (
+            "STEAM_COMPAT_DATA_PATH",
+            prefix_dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "STEAM_COMPAT_CLIENT_INSTALL_PATH",
+            client_install_path.to_string_lossy().into_owned(),
+        ),
+        ("SteamAppId", "0".to_string()),
+        ("SteamGameId", "0".to_string()),
+    ];
+    let resolved =
+        resolve_launch_command(&base_program, &base_args, &default_envs, &parsed_options);
+    let cwd = exe_path.parent();
+    let summary = format_launch_summary("Proton", &resolved, cwd);
+    let cmd = build_process_command(&resolved, cwd);
 
     spawn_and_verify_runner(
         app,
@@ -783,6 +1149,7 @@ async fn launch_windows_proton(
         "Proton",
         cmd,
         &log_path,
+        Some(&summary),
     )
     .await
 }
@@ -1152,7 +1519,7 @@ pub async fn install_game(
         cmd.current_dir(parent);
     }
 
-    let (stdout_stdio, stderr_stdio) = match open_launch_log(&log_path) {
+    let (stdout_stdio, stderr_stdio) = match open_launch_log(&log_path, None) {
         Ok(handles) => handles,
         Err(err) => {
             return Err(
@@ -1403,8 +1770,8 @@ pub async fn launch_game(
         );
     }
 
-    let parsed_args = match parse_launch_args(launch_args.as_deref()) {
-        Ok(args) => args,
+    let parsed_options = match parse_launch_options(launch_args.as_deref()) {
+        Ok(options) => options,
         Err(err) => {
             return emit_error_and_err(
                 &app,
@@ -1427,14 +1794,16 @@ pub async fn launch_game(
     );
 
     if is_executable_file(target_path) {
-        let mut cmd = Command::new(target_path);
-        cmd.args(&parsed_args)
-            .stdin(Stdio::null())
+        let base_program = target_path.to_string_lossy().into_owned();
+        let resolved = resolve_launch_command(&base_program, &[], &[], &parsed_options);
+        let cwd = target_path.parent();
+        let summary = format_launch_summary("native", &resolved, cwd);
+        eprint!("{summary}");
+
+        let mut cmd = build_process_command(&resolved, cwd);
+        cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        if let Some(parent) = target_path.parent() {
-            cmd.current_dir(parent);
-        }
         if let Err(err) = cmd.spawn() {
             return emit_error_and_err(
                 &app,
@@ -1581,6 +1950,233 @@ mod tests {
         assert_eq!(ranked.len(), 2);
         assert_eq!(ranked[0], game_exe.to_string_lossy());
         assert_eq!(ranked[1], config_exe.to_string_lossy());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn parse_launch_options_handles_env_quotes_and_spaces() {
+        let raw = r#"PROTON_LOG=1 DXVK_HUD="fps,compiler" SINGLE='hello world' ESC=foo\ bar QUOTED="a \"b\" c" WINEDLLOVERRIDES=dinput8=n,b EMPTY="" %command% --path "/home/user/My Games/Moonlit Ronin" -dx11"#;
+        let parsed = parse_launch_options(Some(raw)).unwrap();
+
+        assert!(parsed.used_command_placeholder);
+        assert!(parsed.wrapper_args.is_empty());
+        assert_eq!(
+            parsed.envs,
+            vec![
+                ("PROTON_LOG".to_string(), "1".to_string()),
+                ("DXVK_HUD".to_string(), "fps,compiler".to_string()),
+                ("SINGLE".to_string(), "hello world".to_string()),
+                ("ESC".to_string(), "foo bar".to_string()),
+                ("QUOTED".to_string(), "a \"b\" c".to_string()),
+                ("WINEDLLOVERRIDES".to_string(), "dinput8=n,b".to_string()),
+                ("EMPTY".to_string(), String::new()),
+            ]
+        );
+        assert_eq!(
+            parsed.game_args,
+            vec![
+                "--path".to_string(),
+                "/home/user/My Games/Moonlit Ronin".to_string(),
+                "-dx11".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_launch_options_preserves_windows_backslashes_in_double_quotes() {
+        let raw = r#"GAME_CFG="C:\Program Files\My Game\config.ini" %command% -cfg "C:\My Games\user.ini""#;
+        let parsed = parse_launch_options(Some(raw)).unwrap();
+
+        assert_eq!(
+            parsed.envs,
+            vec![(
+                "GAME_CFG".to_string(),
+                r"C:\Program Files\My Game\config.ini".to_string()
+            )]
+        );
+        assert_eq!(
+            parsed.game_args,
+            vec!["-cfg".to_string(), r"C:\My Games\user.ini".to_string()]
+        );
+    }
+
+    #[test]
+    fn parse_launch_options_supports_wrapper_and_missing_command_fallback() {
+        let with_wrapper = parse_launch_options(Some(
+            r#"MANGOHUD=1 "/opt/My Tools/gamemoderun" -v %command% --windowed"#,
+        ))
+        .unwrap();
+        assert!(with_wrapper.used_command_placeholder);
+        assert_eq!(
+            with_wrapper.envs,
+            vec![("MANGOHUD".to_string(), "1".to_string())]
+        );
+        assert_eq!(
+            with_wrapper.wrapper_args,
+            vec!["/opt/My Tools/gamemoderun".to_string(), "-v".to_string()]
+        );
+        assert_eq!(with_wrapper.game_args, vec!["--windowed".to_string()]);
+
+        let resolved_wrapper = resolve_launch_command(
+            "/usr/bin/umu-run",
+            &["/home/user/My Games/Game.exe".to_string()],
+            &[("GAMEID", "0".to_string())],
+            &with_wrapper,
+        );
+        assert_eq!(resolved_wrapper.program, "/opt/My Tools/gamemoderun");
+        assert_eq!(
+            resolved_wrapper.args,
+            vec![
+                "-v".to_string(),
+                "/usr/bin/umu-run".to_string(),
+                "/home/user/My Games/Game.exe".to_string(),
+                "--windowed".to_string(),
+            ]
+        );
+        assert!(resolved_wrapper.used_wrapper);
+
+        let fallback = parse_launch_options(Some(
+            r#"PROTON_LOG=1 --res "1920 1080" LATE_KEY=val"#,
+        ))
+        .unwrap();
+        assert!(!fallback.used_command_placeholder);
+        assert!(fallback.wrapper_args.is_empty());
+        assert_eq!(
+            fallback.envs,
+            vec![("PROTON_LOG".to_string(), "1".to_string())]
+        );
+        assert_eq!(
+            fallback.game_args,
+            vec![
+                "--res".to_string(),
+                "1920 1080".to_string(),
+                "LATE_KEY=val".to_string(),
+            ]
+        );
+
+        let env_only = parse_launch_options(Some("PROTON_LOG=1")).unwrap();
+        assert!(!env_only.used_command_placeholder);
+        assert_eq!(env_only.envs, vec![("PROTON_LOG".to_string(), "1".to_string())]);
+        assert!(env_only.game_args.is_empty());
+
+        let quoted_eq = parse_launch_options(Some(r#""FOO=bar" --arg"#)).unwrap();
+        assert!(quoted_eq.envs.is_empty());
+        assert_eq!(
+            quoted_eq.game_args,
+            vec!["FOO=bar".to_string(), "--arg".to_string()]
+        );
+    }
+
+    #[test]
+    fn resolve_launch_command_overrides_defaults_without_duplicating() {
+        let parsed = parse_launch_options(Some(
+            r#"PROTONPATH="/custom/My Proton" GAMEID=umu-10 GAMEID=umu-42 CUSTOM_VAR="hello world" %command% -fullscreen"#,
+        ))
+        .unwrap();
+
+        let defaults = [
+            ("PROTONPATH", "/default/proton".to_string()),
+            ("WINEPREFIX", "/home/user/Storm Launcher/Prefixes/game".to_string()),
+            ("GAMEID", "0".to_string()),
+            ("STORE", "none".to_string()),
+        ];
+
+        let resolved = resolve_launch_command(
+            "/home/user/bin/umu-run",
+            &["/home/user/Storm Launcher/Library/Moonlit Ronin/Moonlit_Ronin.exe".to_string()],
+            &defaults,
+            &parsed,
+        );
+
+        assert_eq!(resolved.envs.len(), 5);
+        assert_eq!(
+            resolved.envs,
+            vec![
+                ("PROTONPATH".to_string(), "/custom/My Proton".to_string()),
+                (
+                    "WINEPREFIX".to_string(),
+                    "/home/user/Storm Launcher/Prefixes/game".to_string()
+                ),
+                ("GAMEID".to_string(), "umu-42".to_string()),
+                ("STORE".to_string(), "none".to_string()),
+                ("CUSTOM_VAR".to_string(), "hello world".to_string()),
+            ]
+        );
+        assert_eq!(
+            resolved.overridden_env_keys,
+            vec!["PROTONPATH".to_string(), "GAMEID".to_string()]
+        );
+        assert_eq!(resolved.program, "/home/user/bin/umu-run");
+        assert_eq!(
+            resolved.args,
+            vec![
+                "/home/user/Storm Launcher/Library/Moonlit Ronin/Moonlit_Ronin.exe".to_string(),
+                "-fullscreen".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_launch_options_rejects_malformed_inputs() {
+        assert!(parse_launch_options(Some(r#"FOO="unclosed %command%"#)).is_err());
+        assert!(parse_launch_options(Some("FOO='unclosed %command%")).is_err());
+        assert!(parse_launch_options(Some(r"FOO=bar\")).is_err());
+        assert!(parse_launch_options(Some("%command% --arg %command%")).is_err());
+    }
+
+    #[test]
+    fn format_launch_summary_sanitizes_sensitive_values() {
+        let parsed = parse_launch_options(Some(
+            r#"API_TOKEN=supersecret GAMEID=umu-7 AUTH_HEADER="Bearer abc123" PROXY="http://user:pass@localhost:8080" %command% "/games/My Game/arg 1""#,
+        ))
+        .unwrap();
+        let resolved = resolve_launch_command(
+            "/usr/bin/umu-run",
+            &["/games/My Game/game.exe".to_string()],
+            &[("GAMEID", "0".to_string())],
+            &parsed,
+        );
+
+        let summary = format_launch_summary("umu-run", &resolved, Some(Path::new("/games/My Game")));
+        assert!(summary.contains("runner: umu-run"));
+        assert!(summary.contains("mode: %command%"));
+        assert!(summary.contains("env_overrides: [GAMEID]"));
+        assert!(summary.contains("API_TOKEN=<redacted>"));
+        assert!(summary.contains("AUTH_HEADER=<redacted>"));
+        assert!(summary.contains("PROXY=<redacted>"));
+        assert!(summary.contains("GAMEID=umu-7"));
+        assert!(!summary.contains("supersecret"));
+        assert!(!summary.contains("abc123"));
+        assert!(!summary.contains("user:pass"));
+    }
+
+    #[test]
+    fn resolve_game_folder_path_handles_dirs_files_spaces_tilde_and_missing() {
+        let root = unique_temp_dir("open_folder");
+        let game_dir = root.join("Storm Launcher/Moonlit Ronin");
+        let game_exe = game_dir.join("Moonlit_Ronin.exe");
+        fs::create_dir_all(&game_dir).unwrap();
+        fs::write(&game_exe, b"MZ").unwrap();
+
+        let expected = fs::canonicalize(&game_dir).unwrap();
+        assert_eq!(
+            resolve_game_folder_path(&game_dir.to_string_lossy(), Some(&root)).unwrap(),
+            expected
+        );
+        assert_eq!(
+            resolve_game_folder_path(&game_exe.to_string_lossy(), Some(&root)).unwrap(),
+            expected
+        );
+        assert_eq!(
+            resolve_game_folder_path("~/Storm Launcher/Moonlit Ronin", Some(&root)).unwrap(),
+            expected
+        );
+        assert!(resolve_game_folder_path("", Some(&root)).is_err());
+        assert!(
+            resolve_game_folder_path(&root.join("does_not_exist").to_string_lossy(), Some(&root))
+                .is_err()
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

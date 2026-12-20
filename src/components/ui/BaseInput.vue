@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+
 interface Props {
   modelValue: string
   label?: string
@@ -29,10 +31,16 @@ const getIconUrl = (name: string) => {
   return new URL(`../../assets/icons/stylized/${name}-Stylized.svg`, import.meta.url).href
 }
 
+const inputRef = ref<HTMLInputElement | null>(null)
+
 const handleIconClick = (e: MouseEvent) => {
   if (!e.currentTarget) return
   emit('icon-click', e)
 }
+
+defineExpose({
+  focus: () => inputRef.value?.focus(),
+})
 </script>
 
 <template>
@@ -41,6 +49,7 @@ const handleIconClick = (e: MouseEvent) => {
 
     <div class="input-container">
       <input
+          ref="inputRef"
           :type="type"
           :value="modelValue"
           :placeholder="placeholder"
