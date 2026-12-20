@@ -123,8 +123,7 @@ onMounted(() => {
 
     <BaseDropZone v-else-if="games.length === 0" @drop-file="handleFileDrop">
       <div class="empty-state-content">
-        <div class="empty-icon">💻</div>
-        <h2>Библиотека пуста</h2>
+        <img src="@/assets/icons/stylized/Computer-Stylized.svg" class="empty-icon" alt="Empty Library" />
         <p class="empty-subtitle text-body-medium">Давай в неё что-нибудь добавим</p>
 
         <BaseButton
@@ -215,7 +214,7 @@ onMounted(() => {
 }
 
 .empty-icon {
-  font-size: 48px;
-  margin-bottom: 4px;
+  width: 120px;
+  height: 120px;
 }
 </style>
