@@ -2,8 +2,7 @@
 import {ref} from "vue";
 import BaseCheckbox from "@/components/ui/BaseCheckbox.vue";
 
-const launchOnStartup = ref(true)
-const startMinimized = ref(false)
+const launchOnStartup = ref(false)
 </script>
 
 <template>
@@ -12,9 +11,6 @@ const startMinimized = ref(false)
       <BaseCheckbox
           label="Запускать лаунчер при запуске системы"
           v-model="launchOnStartup" />
-      <BaseCheckbox
-          label="Запускать в свёрнутом виде"
-          v-model="startMinimized" />
     </div>
   </div>
 </template>

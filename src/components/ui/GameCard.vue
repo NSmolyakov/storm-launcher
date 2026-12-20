@@ -5,12 +5,20 @@ import steamLogo from '@/assets/logos/Steam.svg'
 import epicLogo from '@/assets/logos/Epic.svg'
 import heroicLogo from '@/assets/logos/Heroic.svg'
 import gogLogo from '@/assets/logos/GOG.svg'
+import heartIcon from '@/assets/icons/stylized/Heart-Stylized.svg'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   title: string
   cover?: string | null
   source?: string | null
-}>()
+  isFavorite?: boolean
+  showSourceMark?: boolean
+  showFavoriteMark?: boolean
+}>(), {
+  isFavorite: false,
+  showSourceMark: true,
+  showFavoriteMark: false,
+})
 
 const emit = defineEmits<{
   (e: 'click'): void
@@ -39,7 +47,10 @@ const sourceMark = computed(() => {
 
 <template>
   <div class="game-card" @click="emit('click')">
-    <div v-if="sourceMark" class="game-source-mark">
+    <div v-if="showFavoriteMark && isFavorite" class="game-favorite-mark">
+      <img :src="heartIcon" alt="Избранное" />
+    </div>
+    <div v-if="showSourceMark && sourceMark" class="game-source-mark">
       <img :src="sourceMark.src" :alt="sourceMark.alt" />
     </div>
     <GameCover :cover="cover" :title="title" aspect-ratio="3 / 4" />
@@ -71,6 +82,26 @@ const sourceMark = computed(() => {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: var(--radius-default, 8px);
   pointer-events: none;
+}
+
+.game-favorite-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-strong);
+  border-radius: 0 0 8px 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.game-favorite-mark img {
+  width: 24px;
+  height: 24px;
 }
 
 .game-source-mark {

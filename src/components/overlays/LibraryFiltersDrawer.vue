@@ -59,7 +59,7 @@ function toggleSource(key: GameSourceFilter, checked: boolean) {
   <BaseDrawer v-model:open="isFiltersDrawerOpen" title="Фильтры и сортировка">
     <div class="filters-drawer-body">
       <section class="filter-section">
-        <h3 class="filter-section-title">Группировка</h3>
+        <p class="filter-section-title">Группировка</p>
         <BaseSegments
             v-model="groupingValue"
             :items="groupingOptions"
@@ -67,7 +67,7 @@ function toggleSource(key: GameSourceFilter, checked: boolean) {
       </section>
 
       <section class="filter-section">
-        <h3 class="filter-section-title">Сортировка</h3>
+        <p class="filter-section-title">Сортировка</p>
         <div class="filter-group" role="radiogroup" aria-label="Сортировка">
           <BaseRadio
               v-for="item in sortOptions"
@@ -82,9 +82,9 @@ function toggleSource(key: GameSourceFilter, checked: boolean) {
       </section>
 
       <section class="filter-section">
-        <h3 class="filter-section-title">
+        <p class="filter-section-title">
           Отображать установленные игры из других магазинов
-        </h3>
+        </p>
         <div class="filter-group">
           <BaseCheckbox
               v-for="source in sourceItems"
@@ -116,7 +116,7 @@ function toggleSource(key: GameSourceFilter, checked: boolean) {
 
 .filter-section-title {
   font-size: var(--font-size-body-large);
-  color: var(--color-text-default, rgba(255, 255, 255, 0.72));
+  color: var(--color-text-secondary);
 }
 
 .filter-group {

@@ -50,6 +50,7 @@ function updateBooleanSetting(
       </section>
 
       <section class="personalization-section">
+        <p class="personalization-section-title">Элементы карточки</p>
         <div class="personalization-group">
           <BaseCheckbox
               :model-value="personalizationSettings.showLauncherMarks"
@@ -69,14 +70,6 @@ function updateBooleanSetting(
             Метки избранного
           </BaseCheckbox>
 
-          <BaseCheckbox
-              :model-value="personalizationSettings.showPlayOnHover"
-              @update:model-value="
-              (val: boolean) => updateBooleanSetting('showPlayOnHover', val)
-            "
-          >
-            Кнопка играть при наведении
-          </BaseCheckbox>
         </div>
       </section>
     </div>
@@ -98,16 +91,13 @@ function updateBooleanSetting(
 }
 
 .personalization-section-title {
-  margin: 0;
   font-size: var(--font-size-body-large);
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--color-text-default, rgba(255, 255, 255, 0.72));
+  color: var(--color-text-secondary);
 }
 
 .personalization-group {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 </style>

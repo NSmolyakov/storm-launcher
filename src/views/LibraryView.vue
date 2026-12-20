@@ -10,13 +10,14 @@ import BaseDropZone from '@/components/ui/BaseDropZone.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseEmptyState from '@/components/ui/BaseEmptyState.vue'
 import LibraryFiltersDrawer from '@/components/overlays/LibraryFiltersDrawer.vue'
-import { useAddGameModal, useLibraryFilters } from '@/composables/library'
+import { useAddGameModal, useLibraryFilters, useLibraryPersonalization } from '@/composables/library'
 import LibraryPersonalizationDrawer from '@/components/overlays/LibraryPersonalizationDrawer.vue'
 import type { LibraryTab } from '@/types/library'
 
 const router = useRouter()
 const { games, gamesCount, favoritesCount, filteredGames, groupedGames, fetchGames } = useGames()
 const { searchQuery, activeTab } = useLibraryFilters()
+const { personalizationSettings } = useLibraryPersonalization()
 const { openAddGameModal } = useAddGameModal()
 
 const tabs = computed<Array<{ value: LibraryTab; label: string; badge: number }>>(() => [
@@ -60,13 +61,19 @@ onMounted(() => {
           <h3 class="library-group-title">
             Избранное ({{ groupedGames.favorites.length }})
           </h3>
-          <div class="games-grid">
+          <div
+              class="games-grid"
+              :class="{ 'games-grid--large': personalizationSettings.cardSize === 'large' }"
+          >
             <GameCard
                 v-for="game in groupedGames.favorites"
                 :key="game.id"
                 :title="game.title"
                 :cover="game.cover"
                 :source="game.source"
+                :is-favorite="game.isFavorite"
+                :show-source-mark="personalizationSettings.showLauncherMarks"
+                :show-favorite-mark="personalizationSettings.showFavoriteMarks"
                 @click="handleGameClick(game.id)"
             />
           </div>
@@ -76,26 +83,39 @@ onMounted(() => {
           <h3 class="library-group-title">
             Без категории ({{ groupedGames.others.length }})
           </h3>
-          <div class="games-grid">
+          <div
+              class="games-grid"
+              :class="{ 'games-grid--large': personalizationSettings.cardSize === 'large' }"
+          >
             <GameCard
                 v-for="game in groupedGames.others"
                 :key="game.id"
                 :title="game.title"
                 :cover="game.cover"
                 :source="game.source"
+                :is-favorite="game.isFavorite"
+                :show-source-mark="personalizationSettings.showLauncherMarks"
+                :show-favorite-mark="personalizationSettings.showFavoriteMarks"
                 @click="handleGameClick(game.id)"
             />
           </div>
         </section>
       </template>
 
-      <div v-else class="games-grid">
+      <div
+          v-else
+          class="games-grid"
+          :class="{ 'games-grid--large': personalizationSettings.cardSize === 'large' }"
+      >
         <GameCard
             v-for="game in filteredGames"
             :key="game.id"
             :title="game.title"
             :cover="game.cover"
             :source="game.source"
+            :is-favorite="game.isFavorite"
+            :show-source-mark="personalizationSettings.showLauncherMarks"
+            :show-favorite-mark="personalizationSettings.showFavoriteMarks"
             @click="handleGameClick(game.id)"
         />
       </div>
@@ -178,6 +198,11 @@ onMounted(() => {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 16px;
   width: 100%;
+}
+
+.games-grid--large {
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 20px;
 }
 
 .empty-state-content {
