@@ -31,6 +31,7 @@ pub fn run() {
             launcher::open_game_folder,
             launcher::is_game_running,
             launcher::force_stop_game,
+            launcher::read_launch_log,
         ])
         .setup(|app| {
             tray::setup_tray(app.handle())?;

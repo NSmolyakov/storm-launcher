@@ -12,6 +12,7 @@ import GameCover from '@/components/ui/GameCover.vue'
 import GameSettingsDrawer, {
   type GameSettingsFocusField,
 } from '@/components/overlays/GameSettingsDrawer.vue'
+import LaunchLogModal from '@/components/overlays/LaunchLogModal.vue'
 import type { CompatibilityLayer } from '@/types/compatibility'
 import type { DownloadItem } from '@/types/downloads'
 
@@ -84,6 +85,7 @@ const unlistenCallbacks: UnlistenFn[] = []
 const isGameSettingsDrawerOpen = ref(false)
 const settingsFocusField = ref<GameSettingsFocusField>(null)
 const isDeleteModalOpen = ref(false)
+const isLaunchLogModalOpen = ref(false)
 
 const gameId = computed(() => {
   const param = route.params.id
@@ -108,6 +110,7 @@ function resetLaunchState() {
   waitingDownloadAction.value = 'launch'
   nextLaunchStep.value = null
   isDeleteModalOpen.value = false
+  isLaunchLogModalOpen.value = false
 }
 
 watch(gameId, () => {
@@ -345,6 +348,11 @@ function openGameSettingsDrawer(focusField: GameSettingsFocusField = null) {
   if (isRunningStormGame.value) return
   settingsFocusField.value = focusField
   isGameSettingsDrawerOpen.value = true
+}
+
+function handleOpenLaunchLogs() {
+  isGameSettingsDrawerOpen.value = false
+  isLaunchLogModalOpen.value = true
 }
 
 watch(isRunningStormGame, (running) => {
@@ -1107,6 +1115,15 @@ onUnmounted(() => {
       :compatibility-layers="compatibilityLayers"
       :focus-field="settingsFocusField"
       @save="handleSaveGameSettings"
+      @open-logs="handleOpenLaunchLogs"
+    />
+
+    <!-- Модалка логов запуска -->
+    <LaunchLogModal
+      v-if="isStormManaged"
+      :is-open="isLaunchLogModalOpen"
+      :game-id="game.id"
+      @close="isLaunchLogModalOpen = false"
     />
 
     <!-- Модалка подтверждения удаления игры -->

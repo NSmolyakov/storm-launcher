@@ -6,7 +6,7 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const WINDOWS_EXTENSIONS: [&str; 3] = [".exe", ".msi", ".bat"];
@@ -61,6 +61,7 @@ struct GameExitedEvent {
 struct RunningGameProcess {
     pid: u32,
     pgid: u32,
+    log_path: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -73,10 +74,14 @@ impl RunningGamesState {
         self.processes.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn register(&self, game_id: &str, pid: u32) {
+    fn register(&self, game_id: &str, pid: u32, log_path: Option<PathBuf>) {
         self.lock_processes().insert(
             game_id.to_string(),
-            RunningGameProcess { pid, pgid: pid },
+            RunningGameProcess {
+                pid,
+                pgid: pid,
+                log_path,
+            },
         );
     }
 
@@ -150,6 +155,16 @@ fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
     let pgid_target = format!("-{}", entry.pgid);
     let pid_target = entry.pid.to_string();
 
+    if let Some(ref log_path) = entry.log_path {
+        append_launch_log_event(
+            log_path,
+            &format!(
+                "Force stop requested: sending SIGTERM to process group (pid: {}, pgid: {})",
+                entry.pid, entry.pgid
+            ),
+        );
+    }
+
     if !send_signal("-TERM", &pgid_target) {
         let _ = send_signal("-TERM", &pid_target);
     }
@@ -159,6 +174,16 @@ fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
         if !is_process_group_alive(entry.pgid) {
             return Ok(());
         }
+    }
+
+    if let Some(ref log_path) = entry.log_path {
+        append_launch_log_event(
+            log_path,
+            &format!(
+                "Force stop escalated: sending SIGKILL to process group (pid: {}, pgid: {})",
+                entry.pid, entry.pgid
+            ),
+        );
     }
 
     if !send_signal("-KILL", &pgid_target) {
@@ -185,13 +210,33 @@ fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
     }
 }
 
-fn spawn_exit_monitor(app: AppHandle, game_id: String, mut child: std::process::Child) {
+fn spawn_exit_monitor(
+    app: AppHandle,
+    game_id: String,
+    mut child: std::process::Child,
+    log_path: Option<PathBuf>,
+    started_at: Instant,
+) {
     let pid = child.id();
     let state = app.state::<RunningGamesState>();
-    state.register(&game_id, pid);
+    state.register(&game_id, pid, log_path.clone());
 
     std::thread::spawn(move || {
-        let exit_code = child.wait().ok().and_then(|status| status.code());
+        let status = child.wait().ok();
+        let exit_code = status.and_then(|s| s.code());
+        let elapsed = started_at.elapsed();
+        if let Some(ref path) = log_path {
+            let code_label = exit_code
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "unknown (signal)".to_string());
+            append_launch_log_event(
+                path,
+                &format!(
+                    "Process exited (code: {code_label}, runtime: {})",
+                    format_runtime(elapsed)
+                ),
+            );
+        }
         let state = app.state::<RunningGamesState>();
         state.remove_if_pid(&game_id, pid);
         emit_game_exited(&app, &game_id, exit_code);
@@ -451,6 +496,81 @@ fn format_exit_status(status: ExitStatus) -> String {
         Some(code) => code.to_string(),
         None => status.to_string(),
     }
+}
+
+fn format_timestamp_utc(now: SystemTime) -> String {
+    let total_secs = now
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let secs_of_day = total_secs % 86_400;
+    let hour = secs_of_day / 3600;
+    let minute = (secs_of_day % 3600) / 60;
+    let second = secs_of_day % 60;
+
+    // Howard Hinnant's civil_from_days algorithm (UTC).
+    let z = (total_secs / 86_400) as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02} UTC")
+}
+
+fn format_runtime(duration: Duration) -> String {
+    let total_secs = duration.as_secs();
+    if total_secs < 60 {
+        format!("{:.1}s", duration.as_secs_f64())
+    } else if total_secs < 3600 {
+        let mins = total_secs / 60;
+        let secs = total_secs % 60;
+        format!("{mins}m {secs}s")
+    } else {
+        let hours = total_secs / 3600;
+        let mins = (total_secs % 3600) / 60;
+        let secs = total_secs % 60;
+        format!("{hours}h {mins}m {secs}s")
+    }
+}
+
+fn append_launch_log_event(log_path: &Path, message: &str) {
+    use std::io::Write;
+    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log_path) else {
+        return;
+    };
+    let timestamp = format_timestamp_utc(SystemTime::now());
+    let _ = writeln!(file, "[{timestamp}] {message}");
+}
+
+fn launch_log_path(game_id: &str) -> Result<PathBuf, String> {
+    let prefixes_root = storm_prefixes_root()?;
+    let sanitized_id = sanitize_game_id(game_id);
+    Ok(prefixes_root.join(sanitized_id).join("launch.log"))
+}
+
+fn read_launch_log_from_path(log_path: &Path) -> Result<String, String> {
+    if !log_path.exists() {
+        return Ok(String::new());
+    }
+    let bytes = fs::read(log_path)
+        .map_err(|e| format!("Не удалось прочитать файл журнала '{}': {e}", log_path.display()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[tauri::command]
+pub fn read_launch_log(game_id: String) -> Result<String, String> {
+    let trimmed = game_id.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let log_path = launch_log_path(trimmed)?;
+    read_launch_log_from_path(&log_path)
 }
 
 pub(crate) fn storm_prefixes_root() -> Result<PathBuf, String> {
@@ -772,59 +892,99 @@ fn sanitize_env_value(key: &str, value: &str) -> String {
     }
 }
 
+struct LaunchLogContext<'a> {
+    launcher_version: &'a str,
+    game_title: &'a str,
+    game_id: &'a str,
+    runner_label: &'a str,
+    runner_path: &'a str,
+    executable: &'a str,
+    prefix: Option<&'a Path>,
+    raw_launch_options: Option<&'a str>,
+}
+
+fn sanitize_raw_launch_options(raw: &str, parsed: &ParsedLaunchOptions) -> String {
+    let mut sanitized = raw.to_string();
+    for (key, value) in &parsed.envs {
+        if !value.is_empty() && (is_sensitive_env_key(key) || value_looks_sensitive(value)) {
+            sanitized = sanitized.replace(&format!("{key}=\"{value}\""), &format!("{key}=<redacted>"));
+            sanitized = sanitized.replace(&format!("{key}='{value}'"), &format!("{key}=<redacted>"));
+            sanitized = sanitized.replace(&format!("{key}={value}"), &format!("{key}=<redacted>"));
+        }
+    }
+    sanitized
+}
+
 fn format_launch_summary(
-    runner_name: &str,
+    ctx: &LaunchLogContext<'_>,
+    parsed: &ParsedLaunchOptions,
     resolved: &ResolvedLaunchCommand,
     cwd: Option<&Path>,
 ) -> String {
-    let mode = if resolved.used_command_placeholder {
-        if resolved.used_wrapper {
-            "%command% (wrapper)"
-        } else {
-            "%command%"
-        }
-    } else {
-        "direct"
-    };
-
+    let timestamp = format_timestamp_utc(SystemTime::now());
     let mut lines = Vec::new();
-    lines.push("[storm-launcher] launch summary".to_string());
-    lines.push(format!("runner: {runner_name}"));
-    lines.push(format!("mode: {mode}"));
-    lines.push(format!("program: {}", format_log_value(&resolved.program)));
 
-    if resolved.args.is_empty() {
-        lines.push("args: []".to_string());
-    } else {
-        let formatted_args: Vec<String> =
-            resolved.args.iter().map(|a| format_log_value(a)).collect();
-        lines.push(format!("args: [{}]", formatted_args.join(", ")));
-    }
-
+    lines.push(format!(
+        "[{timestamp}] [Storm Launcher {}] Starting game: {} (id: {})",
+        ctx.launcher_version, ctx.game_title, ctx.game_id
+    ));
+    lines.push(format!(
+        "[{timestamp}] Runner: {} ({})",
+        ctx.runner_label, ctx.runner_path
+    ));
+    lines.push(format!("[{timestamp}] Executable: {}", ctx.executable));
     if let Some(dir) = cwd {
         lines.push(format!(
-            "cwd: {}",
-            format_log_value(&dir.to_string_lossy())
+            "[{timestamp}] Working directory: {}",
+            dir.to_string_lossy()
         ));
     }
-
-    if !resolved.overridden_env_keys.is_empty() {
+    if let Some(prefix_dir) = ctx.prefix {
         lines.push(format!(
-            "env_overrides: [{}]",
-            resolved.overridden_env_keys.join(", ")
+            "[{timestamp}] Prefix: {}",
+            prefix_dir.to_string_lossy()
         ));
+    } else {
+        lines.push(format!("[{timestamp}] Prefix: N/A (native)"));
+    }
+
+    lines.push(String::new());
+    lines.push("--- Parsed Launch Options ---".to_string());
+    let raw_input = ctx
+        .raw_launch_options
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| sanitize_raw_launch_options(s, parsed))
+        .unwrap_or_else(|| "(none)".to_string());
+    lines.push(format!("Raw input: {raw_input}"));
+
+    if parsed.envs.is_empty() {
+        lines.push("Env overrides: (none)".to_string());
+    } else {
+        lines.push("Env overrides:".to_string());
+        for (key, value) in &parsed.envs {
+            lines.push(format!("  {}={}", key, sanitize_env_value(key, value)));
+        }
     }
 
     if resolved.envs.is_empty() {
-        lines.push("env: []".to_string());
+        lines.push("Resolved envs: (none)".to_string());
     } else {
-        lines.push("env:".to_string());
+        lines.push("Resolved envs:".to_string());
         for (key, value) in &resolved.envs {
             lines.push(format!("  {}={}", key, sanitize_env_value(key, value)));
         }
     }
 
-    lines.push("---".to_string());
+    let mut command_parts = Vec::with_capacity(1 + resolved.args.len());
+    command_parts.push(format_log_value(&resolved.program));
+    command_parts.extend(resolved.args.iter().map(|a| format_log_value(a)));
+    lines.push("Resolved command:".to_string());
+    lines.push(format!("  {}", command_parts.join(" ")));
+
+    lines.push(String::new());
+    lines.push("--- Process Output ---".to_string());
+
     let mut output = lines.join("\n");
     output.push('\n');
     output
@@ -1058,9 +1218,14 @@ async fn spawn_and_verify_runner(
         .stderr(stderr_stdio);
     configure_process_group(&mut cmd);
 
+    let started_at = Instant::now();
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(err) => {
+            append_launch_log_event(
+                log_path,
+                &format!("Failed to spawn process via {runner_name}: {err}"),
+            );
             return emit_error_and_err(
                 app,
                 game_id,
@@ -1071,12 +1236,26 @@ async fn spawn_and_verify_runner(
         }
     };
 
+    let pid = child.id();
+    append_launch_log_event(
+        log_path,
+        &format!("Spawned process group (pid: {pid}, pgid: {pid})"),
+    );
+
     let mut exited_early_code: Option<Option<i32>> = None;
     for _ in 0..5 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if let Ok(Some(status)) = child.try_wait() {
+            let elapsed = started_at.elapsed();
+            let code_label = format_exit_status(status);
+            append_launch_log_event(
+                log_path,
+                &format!(
+                    "Process exited (code: {code_label}, runtime: {})",
+                    format_runtime(elapsed)
+                ),
+            );
             if !status.success() {
-                let code_label = format_exit_status(status);
                 let base_msg = format!(
                     "Процесс {runner_name} завершился сразу после запуска (код {code_label})"
                 );
@@ -1098,7 +1277,13 @@ async fn spawn_and_verify_runner(
     }
 
     if exited_early_code.is_none() {
-        spawn_exit_monitor(app.clone(), game_id.to_string(), child);
+        spawn_exit_monitor(
+            app.clone(),
+            game_id.to_string(),
+            child,
+            Some(log_path.to_path_buf()),
+            started_at,
+        );
     }
 
     emit_progress(
@@ -1257,7 +1442,19 @@ async fn launch_windows_proton(
         let resolved =
             resolve_launch_command(&base_program, &base_args, &default_envs, &parsed_options);
         let cwd = exe_path.parent();
-        let summary = format_launch_summary("umu-run", &resolved, cwd);
+        let launcher_version = app.package_info().version.to_string();
+        let exe_str = exe_path.to_string_lossy();
+        let log_ctx = LaunchLogContext {
+            launcher_version: &launcher_version,
+            game_title: &game.title,
+            game_id: &game.id,
+            runner_label: &format!("umu-run / {}", layer.name),
+            runner_path: &base_program,
+            executable: &exe_str,
+            prefix: Some(&prefix_dir),
+            raw_launch_options: launch_args.as_deref(),
+        };
+        let summary = format_launch_summary(&log_ctx, &parsed_options, &resolved, cwd);
         let cmd = build_process_command(&resolved, cwd);
 
         return spawn_and_verify_runner(
@@ -1334,7 +1531,19 @@ async fn launch_windows_proton(
     let resolved =
         resolve_launch_command(&base_program, &base_args, &default_envs, &parsed_options);
     let cwd = exe_path.parent();
-    let summary = format_launch_summary("Proton", &resolved, cwd);
+    let launcher_version = app.package_info().version.to_string();
+    let exe_str = exe_path.to_string_lossy();
+    let log_ctx = LaunchLogContext {
+        launcher_version: &launcher_version,
+        game_title: &game.title,
+        game_id: &game.id,
+        runner_label: &layer.name,
+        runner_path: &base_program,
+        executable: &exe_str,
+        prefix: Some(&prefix_dir),
+        raw_launch_options: launch_args.as_deref(),
+    };
+    let summary = format_launch_summary(&log_ctx, &parsed_options, &resolved, cwd);
     let cmd = build_process_command(&resolved, cwd);
 
     spawn_and_verify_runner(
@@ -2004,19 +2213,61 @@ pub async fn launch_game(
         let base_program = target_path.to_string_lossy().into_owned();
         let resolved = resolve_launch_command(&base_program, &[], &[], &parsed_options);
         let cwd = target_path.parent();
-        let summary = format_launch_summary("native", &resolved, cwd);
-        eprint!("{summary}");
+        let launcher_version = app.package_info().version.to_string();
+        let log_ctx = LaunchLogContext {
+            launcher_version: &launcher_version,
+            game_title: &game.title,
+            game_id: &game.id,
+            runner_label: "Native",
+            runner_path: &base_program,
+            executable: &base_program,
+            prefix: None,
+            raw_launch_options: launch_args.as_deref(),
+        };
+        let summary = format_launch_summary(&log_ctx, &parsed_options, &resolved, cwd);
+        let log_path_opt = launch_log_path(&game.id).ok();
+        let (stdout_stdio, stderr_stdio) = if let Some(ref lp) = log_path_opt {
+            if let Some(parent) = lp.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            match open_launch_log(lp, Some(&summary)) {
+                Ok(handles) => handles,
+                Err(_) => (Stdio::null(), Stdio::null()),
+            }
+        } else {
+            (Stdio::null(), Stdio::null())
+        };
 
         let mut cmd = build_process_command(&resolved, cwd);
         cmd.stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stdout(stdout_stdio)
+            .stderr(stderr_stdio);
         configure_process_group(&mut cmd);
+        let started_at = Instant::now();
         match cmd.spawn() {
             Ok(child) => {
-                spawn_exit_monitor(app.clone(), game.id.clone(), child);
+                if let Some(ref lp) = log_path_opt {
+                    let pid = child.id();
+                    append_launch_log_event(
+                        lp,
+                        &format!("Spawned process group (pid: {pid}, pgid: {pid})"),
+                    );
+                }
+                spawn_exit_monitor(
+                    app.clone(),
+                    game.id.clone(),
+                    child,
+                    log_path_opt,
+                    started_at,
+                );
             }
             Err(err) => {
+                if let Some(ref lp) = log_path_opt {
+                    append_launch_log_event(
+                        lp,
+                        &format!("Failed to spawn native process: {err}"),
+                    );
+                }
                 return emit_error_and_err(
                     &app,
                     &game.id,
@@ -2340,10 +2591,8 @@ mod tests {
 
     #[test]
     fn format_launch_summary_sanitizes_sensitive_values() {
-        let parsed = parse_launch_options(Some(
-            r#"API_TOKEN=supersecret GAMEID=umu-7 AUTH_HEADER="Bearer abc123" PROXY="http://user:pass@localhost:8080" %command% "/games/My Game/arg 1""#,
-        ))
-        .unwrap();
+        let raw = r#"API_TOKEN=supersecret GAMEID=umu-7 AUTH_HEADER="Bearer abc123" PROXY="http://user:pass@localhost:8080" %command% "/games/My Game/arg 1""#;
+        let parsed = parse_launch_options(Some(raw)).unwrap();
         let resolved = resolve_launch_command(
             "/usr/bin/umu-run",
             &["/games/My Game/game.exe".to_string()],
@@ -2351,10 +2600,29 @@ mod tests {
             &parsed,
         );
 
-        let summary = format_launch_summary("umu-run", &resolved, Some(Path::new("/games/My Game")));
-        assert!(summary.contains("runner: umu-run"));
-        assert!(summary.contains("mode: %command%"));
-        assert!(summary.contains("env_overrides: [GAMEID]"));
+        let ctx = LaunchLogContext {
+            launcher_version: "0.1.0",
+            game_title: "Moonlit Ronin",
+            game_id: "moonlit-ronin",
+            runner_label: "umu-run",
+            runner_path: "/usr/bin/umu-run",
+            executable: "/games/My Game/game.exe",
+            prefix: Some(Path::new("/home/user/Storm Launcher/Prefixes/moonlit-ronin")),
+            raw_launch_options: Some(raw),
+        };
+
+        let summary = format_launch_summary(&ctx, &parsed, &resolved, Some(Path::new("/games/My Game")));
+        assert!(summary.contains("[Storm Launcher 0.1.0] Starting game: Moonlit Ronin (id: moonlit-ronin)"));
+        assert!(summary.contains("Runner: umu-run (/usr/bin/umu-run)"));
+        assert!(summary.contains("Executable: /games/My Game/game.exe"));
+        assert!(summary.contains("Working directory: /games/My Game"));
+        assert!(summary.contains("Prefix: /home/user/Storm Launcher/Prefixes/moonlit-ronin"));
+        assert!(summary.contains("--- Parsed Launch Options ---"));
+        assert!(summary.contains("Raw input:"));
+        assert!(summary.contains("Env overrides:"));
+        assert!(summary.contains("Resolved envs:"));
+        assert!(summary.contains("Resolved command:"));
+        assert!(summary.contains("--- Process Output ---"));
         assert!(summary.contains("API_TOKEN=<redacted>"));
         assert!(summary.contains("AUTH_HEADER=<redacted>"));
         assert!(summary.contains("PROXY=<redacted>"));
@@ -2362,6 +2630,32 @@ mod tests {
         assert!(!summary.contains("supersecret"));
         assert!(!summary.contains("abc123"));
         assert!(!summary.contains("user:pass"));
+    }
+
+    #[test]
+    fn read_and_append_launch_log_handles_missing_and_events() {
+        let root = unique_temp_dir("read_append_log");
+        let log_path = root.join("launch.log");
+
+        assert_eq!(read_launch_log_from_path(&log_path).unwrap(), "");
+
+        let _ = open_launch_log(&log_path, Some("header\n")).unwrap();
+        append_launch_log_event(&log_path, "Spawned process group (pid: 42, pgid: 42)");
+        append_launch_log_event(&log_path, "Process exited (code: 0, runtime: 1.5s)");
+
+        let content = read_launch_log_from_path(&log_path).unwrap();
+        assert!(content.starts_with("header\n"));
+        assert!(content.contains("Spawned process group (pid: 42, pgid: 42)"));
+        assert!(content.contains("Process exited (code: 0, runtime: 1.5s)"));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn format_runtime_formats_seconds_minutes_and_hours() {
+        assert_eq!(format_runtime(Duration::from_millis(1500)), "1.5s");
+        assert_eq!(format_runtime(Duration::from_secs(75)), "1m 15s");
+        assert_eq!(format_runtime(Duration::from_secs(3665)), "1h 1m 5s");
     }
 
     #[test]
@@ -2399,13 +2693,14 @@ mod tests {
         let state = RunningGamesState::default();
         assert!(!state.is_running("game-1"));
 
-        state.register("game-1", 101);
+        state.register("game-1", 101, None);
         assert!(state.is_running("game-1"));
         assert_eq!(
             state.get("game-1"),
             Some(RunningGameProcess {
                 pid: 101,
-                pgid: 101
+                pgid: 101,
+                log_path: None,
             })
         );
 
@@ -2431,6 +2726,7 @@ mod tests {
         let entry = RunningGameProcess {
             pid: child.id(),
             pgid: child.id(),
+            log_path: None,
         };
 
         assert!(is_process_group_alive(entry.pgid));

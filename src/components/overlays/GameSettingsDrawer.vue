@@ -41,6 +41,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
+  (e: 'open-logs'): void
   (
     e: 'save',
     payload: {
@@ -286,6 +287,11 @@ watch(
   }
 )
 
+function handleOpenLogs() {
+  emit('update:open', false)
+  emit('open-logs')
+}
+
 function handleSave() {
   emit('save', {
     protonVersion: draftProton.value,
@@ -334,6 +340,20 @@ function handleSave() {
             placeholder="Не выбран"
             @update:model-value="handleExecutableSelect"
           />
+        </div>
+
+        <div class="settings-field">
+          <label class="settings-label text-body-medium">Логи последнего запуска</label>
+          <div class="launch-logs-action">
+            <BaseButton
+              variant="secondary"
+              size="md"
+              icon-name="List"
+              @click="handleOpenLogs"
+            >
+              Показать
+            </BaseButton>
+          </div>
         </div>
 
         <div class="settings-field">
@@ -420,6 +440,11 @@ function handleSave() {
 
 .settings-label {
   color: var(--color-text-default);
+}
+
+.launch-logs-action {
+  display: flex;
+  align-items: center;
 }
 
 .cover-preview-box {
