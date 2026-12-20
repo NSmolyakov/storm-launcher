@@ -97,7 +97,7 @@ const getIconUrl = (name: string) => {
 }
 
 .size-md {
-  height: 40px;
+  height: 42px;
   padding: 0 16px;
   font-size: var(--font-size-body-medium, 14px);
 }
@@ -124,14 +124,12 @@ const getIconUrl = (name: string) => {
 
 /* Secondary: тёмная кнопка под макет настроек/слоёв */
 .variant-secondary:not(:disabled):not(.is-disabled) {
-  background-color: var(--color-surface-soft);
-  border-color: var(--color-border-secondary);
-  color: var(--color-text-default);
+  background-color: var(--color-surface-medium);
+  color: var(--color-text-inverse);
 }
 
 .variant-secondary:not(:disabled):not(.is-disabled):hover {
-  background-color: var(--color-surface-medium);
-  border-color: var(--color-border-default);
+  background-color: var(--color-surface-strong);
 }
 
 .variant-secondary:not(:disabled):not(.is-disabled):active {
@@ -171,7 +169,6 @@ const getIconUrl = (name: string) => {
 .variant-secondary:disabled,
 .variant-secondary.is-disabled {
   background-color: var(--color-surface-soft);
-  border-color: var(--color-border-secondary);
   color: var(--color-text-secondary);
   opacity: 0.55;
 }

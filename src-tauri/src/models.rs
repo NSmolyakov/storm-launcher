@@ -64,6 +64,14 @@ pub struct CompatibilityLayer {
     pub removable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_label: Option<String>,
+    #[serde(default)]
+    pub experimental: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -80,4 +88,6 @@ pub struct RemoteCompatibilityLayer {
     pub size_bytes: u64,
     pub size_label: String,
     pub installed: bool,
+    #[serde(default)]
+    pub experimental: bool,
 }

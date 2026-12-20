@@ -298,6 +298,10 @@ export function useDownloads() {
     return downloads.value.some((entry) => entry.id === id && isPendingStatus(entry.status))
   }
 
+  const getDownloadById = (id: string): DownloadItem | null => {
+    return downloads.value.find((entry) => entry.id === id) ?? null
+  }
+
   return {
     downloads,
     completedDownloads,
@@ -308,6 +312,7 @@ export function useDownloads() {
     isPaused,
     completedSequence,
     isDownloadPending,
+    getDownloadById,
     enqueueDownload,
     togglePauseAll,
     updateDownloadProgress,

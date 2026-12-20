@@ -2,15 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 
-import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseSearchField from '@/components/ui/BaseSearchField.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
+import CompatibilityLayerCard from '@/components/settings/CompatibilityLayerCard.vue'
+import CompatibilityLayerDownloader from '@/components/settings/CompatibilityLayerDownloader.vue'
 import { useDownloads } from '@/composables/useDownloads'
-import steamLogo from '@/assets/logos/Steam.svg'
-import heroicLogo from '@/assets/logos/Heroic.svg'
-import stormLogo from '@/assets/logos/Storm.svg'
-import basketIcon from '@/assets/icons/stylized/Basket-Stylized.svg'
-import downloadIcon from '@/assets/icons/stylized/Download-Stylized.svg'
+import {
+  isExperimentalLayer,
+  useCompatibilityPreferences,
+} from '@/composables/useCompatibilityPreferences'
 
 import type {
   CompatibilityLayer,
@@ -18,22 +18,19 @@ import type {
   RemoteCompatibilityLayer,
 } from '@/types/compatibility'
 
-type TypeTab = 'all' | 'steam' | 'cachyos' | 'ge'
+type TypeTab = 'all' | 'cachyos' | 'ge' | 'steam' | 'wineland'
 type StatusTab = 'all' | 'installed'
 
 const activeTypeTab = ref<TypeTab>('all')
 const typeTabs: Array<{ value: TypeTab; label: string }> = [
   { value: 'all', label: 'Все' },
-  { value: 'steam', label: 'Steam' },
   { value: 'cachyos', label: 'Proton CachyOS' },
   { value: 'ge', label: 'Proton-GE' },
+  { value: 'steam', label: 'Steam' },
+  { value: 'wineland', label: 'Wineland' },
 ]
 
 const activeStatusTab = ref<StatusTab>('all')
-const statusTabs: Array<{ value: StatusTab; label: string }> = [
-  { value: 'all', label: 'Все' },
-  { value: 'installed', label: 'Установлено' },
-]
 
 const searchQuery = ref('')
 const sortAscending = ref(false)
@@ -46,7 +43,22 @@ const removingIds = ref<Set<string>>(new Set())
 const compatibilityItems = ref<CompatibilityLayer[]>([])
 const remoteItems = ref<RemoteCompatibilityLayer[]>([])
 
-const { completedSequence, enqueueDownload, isDownloadPending } = useDownloads()
+const {
+  completedSequence,
+  enqueueDownload,
+  isDownloadPending,
+} = useDownloads()
+
+const { setDefaultLayerId, resolveDefaultLayerId } = useCompatibilityPreferences()
+
+const installedCount = computed(() => compatibilityItems.value.length)
+
+const statusTabs = computed<Array<{ value: StatusTab; label: string; badge?: number }>>(() => [
+  { value: 'all', label: 'Все' },
+  { value: 'installed', label: 'Установлено', badge: installedCount.value },
+])
+
+const effectiveDefaultId = computed(() => resolveDefaultLayerId(compatibilityItems.value))
 
 function stripArchiveExtension(fileName: string): string {
   return fileName.replace(/\.(tar\.(gz|xz)|tgz|txz)$/i, '')
@@ -90,30 +102,25 @@ function sourceLabel(source: CompatibilityLayerSource): string {
   }
 }
 
-function sourceLogo(source: CompatibilityLayerSource): string {
-  switch (source) {
-    case 'steam':
-      return steamLogo
-    case 'heroic':
-      return heroicLogo
-    case 'storm':
-    case 'system':
-      return stormLogo
-  }
-}
-
 function matchesTypeTabLocal(layer: CompatibilityLayer, tab: TypeTab): boolean {
   if (tab === 'all') return true
   if (tab === 'steam') return layer.source === 'steam'
+  if (tab === 'wineland') {
+    return isExperimentalLayer(layer)
+  }
+  const family = (layer.family ?? '').toLowerCase()
   const haystack = `${layer.name} ${layer.id}`.toLowerCase()
-  if (tab === 'cachyos') return haystack.includes('cachy')
-  if (tab === 'ge') return haystack.includes('ge-proton') || haystack.includes('proton-ge')
+  if (tab === 'cachyos') return family === 'cachyos' || haystack.includes('cachy')
+  if (tab === 'ge') {
+    return family === 'ge' || haystack.includes('ge-proton') || haystack.includes('proton-ge')
+  }
   return true
 }
 
 function matchesTypeTabRemote(release: RemoteCompatibilityLayer, tab: TypeTab): boolean {
   if (tab === 'all') return true
   if (tab === 'steam') return false
+  if (tab === 'wineland') return isExperimentalLayer(release)
   return release.family === tab
 }
 
@@ -122,7 +129,7 @@ const filteredInstalledLayers = computed(() => {
   const filtered = compatibilityItems.value.filter((layer) => {
     if (!matchesTypeTabLocal(layer, activeTypeTab.value)) return false
     if (query) {
-      const target = `${layer.name} ${layer.info} ${sourceLabel(layer.source)}`.toLowerCase()
+      const target = `${layer.name} ${layer.info} ${sourceLabel(layer.source)} ${layer.family ?? ''}`.toLowerCase()
       if (!target.includes(query)) return false
     }
     return true
@@ -141,9 +148,11 @@ const filteredRemoteLayers = computed(() => {
 
   const query = searchQuery.value.trim().toLowerCase()
   const filtered = remoteItems.value.filter((release) => {
+    // Once installed locally, omit from downloader rows to avoid duplicate entries.
+    if (isReleaseInstalled(release)) return false
     if (!matchesTypeTabRemote(release, activeTypeTab.value)) return false
     if (query) {
-      const target = `${release.name} ${release.version} ${release.dateLabel}`.toLowerCase()
+      const target = `${release.name} ${release.version} ${release.dateLabel} ${release.family}`.toLowerCase()
       if (!target.includes(query)) return false
     }
     return true
@@ -187,6 +196,10 @@ const fetchRemoteLayers = async () => {
   }
 }
 
+const handleSelectDefault = (layerId: string) => {
+  setDefaultLayerId(layerId)
+}
+
 const handleDownloadRelease = (release: RemoteCompatibilityLayer) => {
   if (isReleaseInstalled(release) || isDownloadPending(release.id)) return
   actionError.value = null
@@ -216,6 +229,9 @@ const handleRemoveLayer = async (layer: CompatibilityLayer) => {
   try {
     await invoke('remove_compatibility_layer', { layerId: layer.id })
     await fetchLayers()
+    if (effectiveDefaultId.value && effectiveDefaultId.value !== layer.id) {
+      setDefaultLayerId(effectiveDefaultId.value)
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     actionError.value = message
@@ -280,87 +296,33 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- Список карточек -->
+    <div v-if="activeTypeTab === 'wineland'" class="status-notice">
+      <span>
+        Proton Wineland — экспериментальный источник с нативной поддержкой Wayland.
+      </span>
+    </div>
+
+    <!-- Единый список карточек -->
     <div class="compatibility-list">
-      <!-- Установленные слои -->
-      <div
+      <CompatibilityLayerCard
         v-for="item in filteredInstalledLayers"
         :key="item.id"
-        class="compatibility-card"
-      >
-        <div class="card-left">
-          <button
-            v-if="item.removable"
-            type="button"
-            class="action-icon-btn"
-            title="Удалить слой совместимости"
-            :disabled="removingIds.has(item.id)"
-            @click="handleRemoveLayer(item)"
-          >
-            <img class="action-icon" :src="basketIcon" alt="Удалить" />
-          </button>
+        :layer="item"
+        :is-default="item.id === effectiveDefaultId"
+        :selected="item.id === effectiveDefaultId"
+        :removing="removingIds.has(item.id)"
+        @select="handleSelectDefault"
+        @remove="handleRemoveLayer"
+      />
 
-          <span v-else class="source-icon" :title="sourceLabel(item.source)">
-            <img :src="sourceLogo(item.source)" :alt="sourceLabel(item.source)" />
-          </span>
-
-          <div class="card-meta">
-            <h3 class="item-title">{{ item.name }}</h3>
-            <span class="item-details">{{ item.info }}</span>
-          </div>
-        </div>
-
-        <div class="card-right">
-          <span class="source-badge">{{ sourceLabel(item.source) }}</span>
-          <span v-if="item.isDefault" class="default-badge">По умолчанию</span>
-          <span v-else class="status-badge is-installed">Установлено</span>
-        </div>
-      </div>
-
-      <!-- Доступные удалённые релизы -->
-      <div
+      <CompatibilityLayerDownloader
         v-for="release in filteredRemoteLayers"
         :key="release.id"
-        class="compatibility-card"
-      >
-        <div class="card-left">
-          <button
-            v-if="!isReleaseInstalled(release) && !isDownloadPending(release.id)"
-            type="button"
-            class="action-icon-btn"
-            title="Скачать"
-            @click="handleDownloadRelease(release)"
-          >
-            <img class="action-icon" :src="downloadIcon" alt="Скачать" />
-          </button>
-
-          <span v-else class="source-icon is-muted">
-            <img class="action-icon" :src="downloadIcon" alt="" />
-          </span>
-
-          <div class="card-meta">
-            <h3 class="item-title">{{ release.name }}</h3>
-            <span class="item-details">{{ release.dateLabel }} | {{ release.sizeLabel }}</span>
-          </div>
-        </div>
-
-        <div class="card-right">
-          <span v-if="isReleaseInstalled(release)" class="status-badge is-installed">
-            Установлено
-          </span>
-          <span v-else-if="isDownloadPending(release.id)" class="status-badge is-queued">
-            В очереди
-          </span>
-          <BaseButton
-            v-else
-            variant="primary"
-            size="sm"
-            @click="handleDownloadRelease(release)"
-          >
-            Скачать
-          </BaseButton>
-        </div>
-      </div>
+        :release="release"
+        :installed="isReleaseInstalled(release)"
+        :downloading="isDownloadPending(release.id)"
+        @download="handleDownloadRelease"
+      />
 
       <div
         v-if="!isLoadingLocal && !isLoadingRemote && filteredInstalledLayers.length === 0 && filteredRemoteLayers.length === 0"
@@ -466,140 +428,11 @@ onMounted(() => {
 .compatibility-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  width: 100%;
   overflow-y: auto;
   padding-right: 4px;
   flex: 1;
-}
-
-.compatibility-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  background: var(--color-surface-soft);
-  border-radius: var(--radius-default);
-  transition: background-color 0.2s ease;
-}
-
-.compatibility-card:hover {
-  background: var(--color-surface-medium);
-}
-
-.card-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  flex: 1;
-}
-
-.action-icon-btn,
-.source-icon {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.action-icon-btn {
-  background: transparent;
-  border: none;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: var(--radius-default);
-  transition: opacity 0.2s ease, background-color 0.2s ease;
-}
-
-.action-icon-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.action-icon-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.source-icon img {
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-}
-
-.source-icon.is-muted {
-  opacity: 0.55;
-}
-
-.action-icon {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-
-.card-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.item-title {
-  color: var(--color-text-default);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.item-details {
-  font-size: var(--font-size-body-small);
-  line-height: var(--line-height-body-small);
-  color: var(--color-text-secondary);
-}
-
-.card-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.source-badge {
-  padding: 4px 10px;
-  border-radius: var(--radius-default);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-}
-
-.default-badge {
-  padding: 4px 10px;
-  border-radius: var(--radius-default);
-  background: var(--color-surface-accent);
-  color: var(--color-text-inverse);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-}
-
-.status-badge {
-  padding: 4px 10px;
-  border-radius: var(--radius-default);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-}
-
-.status-badge.is-installed {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--color-text-default);
-}
-
-.status-badge.is-queued {
-  background: rgba(74, 147, 253, 0.18);
-  color: var(--color-surface-accent);
 }
 
 .empty-list-state {

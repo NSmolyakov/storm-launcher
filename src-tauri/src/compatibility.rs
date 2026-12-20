@@ -22,6 +22,8 @@ const GE_RELEASES_URL: &str =
     "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=15";
 const CACHYOS_RELEASES_URL: &str =
     "https://api.github.com/repos/CachyOS/proton-cachyos/releases?per_page=15";
+const WINELAND_RELEASES_URL: &str =
+    "https://api.github.com/repos/nanomatters/proton-salkim/releases?per_page=15";
 const LAYER_META_FILE: &str = ".storm-layer.json";
 
 #[derive(Default)]
@@ -168,6 +170,37 @@ fn read_storm_layer_metadata(dir: &Path) -> Option<StormLayerMetadata> {
     serde_json::from_str::<StormLayerMetadata>(&content).ok()
 }
 
+fn clean_optional_label(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "—")
+        .map(ToString::to_string)
+}
+
+fn infer_layer_family(name: &str, dir_name: &str, meta_family: Option<&str>) -> Option<String> {
+    if let Some(family) = meta_family.map(str::trim).filter(|s| !s.is_empty()) {
+        return Some(family.to_ascii_lowercase());
+    }
+    let haystack = format!("{name} {dir_name}").to_ascii_lowercase();
+    if haystack.contains("wineland") || haystack.contains("salkim") {
+        Some("wineland".to_string())
+    } else if haystack.contains("cachy") {
+        Some("cachyos".to_string())
+    } else if haystack.contains("ge-proton") || haystack.contains("proton-ge") {
+        Some("ge".to_string())
+    } else {
+        None
+    }
+}
+
+fn is_experimental_layer(family: Option<&str>, name: &str, dir_name: &str) -> bool {
+    if matches!(family, Some("wineland")) {
+        return true;
+    }
+    let haystack = format!("{name} {dir_name}").to_ascii_lowercase();
+    haystack.contains("wineland") || haystack.contains("salkim")
+}
+
 fn source_prefix(source: &CompatibilityLayerSource) -> &'static str {
     match source {
         CompatibilityLayerSource::Storm => "storm",
@@ -248,26 +281,34 @@ fn scan_directory_for_proton(
             .map(ToString::to_string)
             .unwrap_or_else(|| format_layer_name(dir_name));
 
-        let info = storm_meta
+        let date_label = storm_meta
             .as_ref()
-            .and_then(|m| {
-                let parts: Vec<&str> = [m.date_label.as_deref(), m.size_label.as_deref()]
-                    .into_iter()
-                    .flatten()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .collect();
-                if parts.is_empty() {
-                    None
-                } else {
-                    Some(parts.join(" | "))
-                }
-            })
-            .unwrap_or_else(|| default_info.to_string());
+            .and_then(|m| clean_optional_label(m.date_label.as_deref()));
+        let size_label = storm_meta
+            .as_ref()
+            .and_then(|m| clean_optional_label(m.size_label.as_deref()));
+
+        let info = {
+            let parts: Vec<&str> = [date_label.as_deref(), size_label.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect();
+            if parts.is_empty() {
+                default_info.to_string()
+            } else {
+                parts.join(" | ")
+            }
+        };
 
         let version = storm_meta
             .as_ref()
             .and_then(|m| m.version.clone());
+        let family = infer_layer_family(
+            &name,
+            dir_name,
+            storm_meta.as_ref().and_then(|m| m.family.as_deref()),
+        );
+        let experimental = is_experimental_layer(family.as_deref(), &name, dir_name);
 
         layers.push(CompatibilityLayer {
             id,
@@ -279,6 +320,10 @@ fn scan_directory_for_proton(
             installed: true,
             removable,
             version,
+            family,
+            date_label,
+            size_label,
+            experimental,
         });
     }
 }
@@ -343,6 +388,10 @@ fn scan_steam_common_for_proton(
             installed: true,
             removable: false,
             version: None,
+            family: None,
+            date_label: None,
+            size_label: None,
+            experimental: false,
         });
     }
 }
@@ -439,6 +488,10 @@ fn collect_installed_layers() -> Vec<CompatibilityLayer> {
             installed: true,
             removable: false,
             version: None,
+            family: None,
+            date_label: None,
+            size_label: None,
+            experimental: false,
         });
     }
 
@@ -567,7 +620,7 @@ fn select_release_asset<'a>(assets: &'a [GitHubAsset], family: &str) -> Option<&
 
 fn format_github_date(iso: Option<&str>) -> String {
     let Some(raw) = iso.map(str::trim).filter(|s| s.len() >= 10) else {
-        return "—".to_string();
+        return String::new();
     };
     let date_part = &raw[..10];
     let parts: Vec<&str> = date_part.split('-').collect();
@@ -580,7 +633,7 @@ fn format_github_date(iso: Option<&str>) -> String {
 
 fn format_size_bytes(bytes: u64) -> String {
     if bytes == 0 {
-        return "—".to_string();
+        return String::new();
     }
     const GB: f64 = 1024.0 * 1024.0 * 1024.0;
     const MB: f64 = 1024.0 * 1024.0;
@@ -688,6 +741,8 @@ async fn fetch_repo_releases(
         let display_name = if family == "cachyos" && !raw_name.to_ascii_lowercase().contains("proton")
         {
             format!("Proton CachyOS {raw_name}")
+        } else if family == "wineland" && !raw_name.to_ascii_lowercase().contains("proton") {
+            format!("Proton Wineland {raw_name}")
         } else {
             raw_name.to_string()
         };
@@ -697,6 +752,7 @@ async fn fetch_repo_releases(
         let size_label = format_size_bytes(asset.size);
         let installed =
             is_version_installed(installed_layers, &version, &asset.name, &display_name);
+        let experimental = family == "wineland";
 
         result.push(RemoteCompatibilityLayer {
             id: format!("remote:{family}:{version}"),
@@ -710,6 +766,7 @@ async fn fetch_repo_releases(
             size_bytes: asset.size,
             size_label,
             installed,
+            experimental,
         });
     }
 
@@ -725,9 +782,10 @@ pub async fn fetch_remote_compatibility_layers() -> Result<Vec<RemoteCompatibili
 
     let installed_layers = collect_installed_layers();
 
-    let (ge_res, cachyos_res) = futures_util::future::join(
+    let (ge_res, cachyos_res, wineland_res) = futures_util::future::join3(
         fetch_repo_releases(&client, GE_RELEASES_URL, "ge", &installed_layers),
         fetch_repo_releases(&client, CACHYOS_RELEASES_URL, "cachyos", &installed_layers),
+        fetch_repo_releases(&client, WINELAND_RELEASES_URL, "wineland", &installed_layers),
     )
     .await;
 
@@ -740,6 +798,11 @@ pub async fn fetch_remote_compatibility_layers() -> Result<Vec<RemoteCompatibili
     }
 
     match cachyos_res {
+        Ok(items) => combined.extend(items),
+        Err(err) => errors.push(err),
+    }
+
+    match wineland_res {
         Ok(items) => combined.extend(items),
         Err(err) => errors.push(err),
     }
@@ -1227,5 +1290,28 @@ mod tests {
 
         assert!(is_name_compatible_with_arch("GE-Proton11-1-arm64", "aarch64"));
         assert!(!is_name_compatible_with_arch("proton-cachyos-x86_64", "aarch64"));
+    }
+
+    #[test]
+    fn infers_wineland_family_and_experimental_flag() {
+        let family = infer_layer_family("Proton Wineland 10.0", "proton-wineland-10.0", None);
+        assert_eq!(family.as_deref(), Some("wineland"));
+        assert!(is_experimental_layer(family.as_deref(), "Proton Wineland 10.0", "proton-wineland-10.0"));
+
+        let salkim = infer_layer_family("proton-salkim-10.0", "proton-salkim-10.0", None);
+        assert_eq!(salkim.as_deref(), Some("wineland"));
+        assert!(is_experimental_layer(salkim.as_deref(), "proton-salkim-10.0", "proton-salkim-10.0"));
+
+        let cachy = infer_layer_family("Proton CachyOS", "proton-cachyos-11.0", None);
+        assert_eq!(cachy.as_deref(), Some("cachyos"));
+        assert!(!is_experimental_layer(cachy.as_deref(), "Proton CachyOS", "proton-cachyos-11.0"));
+    }
+
+    #[test]
+    fn cleans_empty_and_dash_metadata_labels() {
+        assert_eq!(clean_optional_label(None), None);
+        assert_eq!(clean_optional_label(Some("")), None);
+        assert_eq!(clean_optional_label(Some("  —  ")), None);
+        assert_eq!(clean_optional_label(Some(" 07.09.2026 ")), Some("07.09.2026".to_string()));
     }
 }
