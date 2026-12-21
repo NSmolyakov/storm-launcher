@@ -91,7 +91,7 @@ const emit = defineEmits<{
 
 /* Ховер на чекбокс */
 .base-checkbox:hover .checkbox-box:not(.is-checked) {
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: var(--color-border-secondary, #7C7979);
   background-color: var(--color-surface-medium, rgba(255, 255, 255, 0.08));
 }
 

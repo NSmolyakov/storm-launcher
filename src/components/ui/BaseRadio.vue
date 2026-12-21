@@ -107,7 +107,7 @@ function onChange() {
 }
 
 .base-radio:not(.is-disabled):hover .base-radio-indicator {
-  border-color: var(--color-surface-accent, #3b82f6);
+  border-color: var(--color-border-secondary, #7C7979);
 }
 
 .base-radio-input:focus-visible + .base-radio-indicator {
