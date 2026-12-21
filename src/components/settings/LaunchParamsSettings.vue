@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import { useImportPreferences } from '@/composables/useImportPreferences'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 
+const { importThirdPartyGames } = useImportPreferences()
 const launchOnStartup = ref(false)
 const isLoading = ref(true)
 const isSaving = ref(false)
@@ -45,6 +47,10 @@ onMounted(() => {
           :model-value="launchOnStartup"
           :disabled="isLoading || isSaving"
           @change="handleAutostartChange"
+      />
+      <BaseCheckbox
+          v-model="importThirdPartyGames"
+          label="Импорт установленных игр из сторонних лаунчеров"
       />
     </div>
   </div>

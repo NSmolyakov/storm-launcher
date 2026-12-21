@@ -4,6 +4,7 @@ import BaseDrawer from '@/components/ui/BaseDrawer.vue'
 import BaseRadio from '@/components/ui/BaseRadio.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
+import { useImportPreferences } from '@/composables/useImportPreferences'
 import { useLibraryFilters } from '@/composables/library'
 import type {
   GroupingMode,
@@ -12,6 +13,7 @@ import type {
 } from '@/types/library'
 
 const { isFiltersDrawerOpen, filterSettings } = useLibraryFilters()
+const { importThirdPartyGames } = useImportPreferences()
 
 const groupingOptions: Array<{ label: string; value: GroupingMode }> = [
   { label: 'Отделить избранное', value: 'separate-favorites' },
@@ -81,7 +83,7 @@ function toggleSource(key: GameSourceFilter, checked: boolean) {
         </div>
       </section>
 
-      <section class="filter-section">
+      <section v-if="importThirdPartyGames" class="filter-section">
         <p class="filter-section-title">
           Отображать установленные игры из других магазинов
         </p>

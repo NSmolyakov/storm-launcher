@@ -1,7 +1,8 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useLibraryFilters } from '@/composables/library'
+import { useImportPreferences } from '@/composables/useImportPreferences'
 import { matchesGameSourceFilter, resolveGameSource } from '@/utils/gameSource'
 import type {
     AddCustomGameInput,
@@ -283,6 +284,7 @@ function groupLibraryGames(
 }
 
 const { filterSettings, searchQuery, activeTab } = useLibraryFilters()
+const { importThirdPartyGames } = useImportPreferences()
 
 const gamesCount = computed(() => games.value.length)
 const favoritesCount = computed(() =>
@@ -342,8 +344,8 @@ export function useGames() {
 
                 const [localRes, steamRes, heroicRes] = await Promise.allSettled([
                     invoke<Game[]>('get_library_games'),
-                    invoke<Game[]>('get_steam_games'),
-                    invoke<Game[]>('get_heroic_games'),
+                    importThirdPartyGames.value ? invoke<Game[]>('get_steam_games') : Promise.resolve([] as Game[]),
+                    importThirdPartyGames.value ? invoke<Game[]>('get_heroic_games') : Promise.resolve([] as Game[]),
                 ])
                 const merged: LibraryGame[] = []
                 const seenIds = new Set<string>()
@@ -403,8 +405,11 @@ export function useGames() {
 
                 const statistics = await readGameStatistics()
                 const withStatistics = merged.map(game => applyStatistics(game, statistics[game.id]))
-                games.value = withStatistics
-                return withStatistics
+                const visibleGames = importThirdPartyGames.value
+                    ? withStatistics
+                    : withStatistics.filter(game => resolveGameSource(game.source).isStormManaged)
+                games.value = visibleGames
+                return visibleGames
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err)
                 error.value = message
@@ -680,3 +685,17 @@ export function useGames() {
         isFavorite,
     }
 }
+
+watch(importThirdPartyGames, async (enabled) => {
+    if (!enabled) {
+        games.value = games.value.filter(game => resolveGameSource(game.source).isStormManaged)
+        filterSettings.value = {
+            ...filterSettings.value,
+            sources: { ...filterSettings.value.sources, steam: true, epic: true, heroic: true },
+        }
+        return
+    }
+    // Finish any earlier import before requesting the current library.
+    if (inflightPromise) await inflightPromise
+    if (importThirdPartyGames.value) await useGames().fetchGames(true)
+}, { flush: 'sync' })
