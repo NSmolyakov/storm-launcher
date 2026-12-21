@@ -242,6 +242,7 @@ fn parse_installed_json(
             },
             size: None,
             last_played: None,
+            play_time_seconds: None,
             source: Some(format!("Heroic ({store_label})")),
             cover,
             platform: None,

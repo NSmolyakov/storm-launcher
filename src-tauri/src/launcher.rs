@@ -210,6 +210,13 @@ fn terminate_process_group(entry: &RunningGameProcess) -> Result<(), String> {
     }
 }
 
+fn record_launch(app: &AppHandle, game_id: &str) {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    if let Err(err) = crate::local::update_statistics(app, game_id, |stats| stats.last_played = Some(now)) {
+        eprintln!("Failed to save launch statistics: {err}");
+    }
+}
+
 fn spawn_exit_monitor(
     app: AppHandle,
     game_id: String,
@@ -238,8 +245,12 @@ fn spawn_exit_monitor(
             );
         }
         let state = app.state::<RunningGamesState>();
-        state.remove_if_pid(&game_id, pid);
-        emit_game_exited(&app, &game_id, exit_code);
+        if state.remove_if_pid(&game_id, pid) {
+            if let Err(err) = crate::local::update_statistics(&app, &game_id, |stats| stats.add_session(elapsed.as_secs())) {
+                eprintln!("Failed to save playtime: {err}");
+            }
+            emit_game_exited(&app, &game_id, exit_code);
+        }
     });
 }
 
@@ -257,7 +268,6 @@ pub fn is_game_running(
 
 #[tauri::command]
 pub async fn force_stop_game(
-    app: AppHandle,
     state: State<'_, RunningGamesState>,
     game_id: String,
 ) -> Result<bool, String> {
@@ -277,12 +287,7 @@ pub async fn force_stop_game(
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 
-    if let Some(current) = state.get(&trimmed) {
-        if state.remove_if_pid(&trimmed, current.pid) {
-            emit_game_exited(&app, &trimmed, None);
-        }
-    }
-
+    // The exit monitor owns completion and persists the session once.
     Ok(true)
 }
 
@@ -1276,6 +1281,7 @@ async fn spawn_and_verify_runner(
         }
     }
 
+    record_launch(app, game_id);
     if exited_early_code.is_none() {
         spawn_exit_monitor(
             app.clone(),
@@ -2246,6 +2252,7 @@ pub async fn launch_game(
         let started_at = Instant::now();
         match cmd.spawn() {
             Ok(child) => {
+                record_launch(&app, &game.id);
                 if let Some(ref lp) = log_path_opt {
                     let pid = child.id();
                     append_launch_log_event(
@@ -2686,6 +2693,24 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn session_completion_after_force_stop_is_counted_once() {
+        let state = RunningGamesState::default();
+        let mut stats = crate::local::GameStatistics::default();
+        state.register("game", 42, None);
+        // A force-stop and the monitor can both observe the same PID.
+        for _ in 0..2 {
+            if state.remove_if_pid("game", 42) {
+                stats.add_session(65);
+            }
+        }
+        state.register("game", 43, None);
+        if state.remove_if_pid("game", 43) {
+            stats.add_session(35);
+        }
+        assert_eq!(stats.play_time_seconds, 100);
     }
 
     #[test]

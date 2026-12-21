@@ -55,6 +55,7 @@ const {
   games,
   isLoading,
   fetchGames,
+  refreshGameStatistics,
   getGameById,
   toggleFavorite,
   updateGameSettings,
@@ -524,6 +525,7 @@ async function invokeLaunchBackend(
     })
 
     if (isStormManaged.value) {
+      await refreshGameStatistics(targetGame.id)
       await syncRunningState()
     } else {
       clearLaunchResetTimer()

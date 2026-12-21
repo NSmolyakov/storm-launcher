@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { useLibraryFilters } from '@/composables/library'
-import { matchesGameSourceFilter } from '@/utils/gameSource'
+import { matchesGameSourceFilter, resolveGameSource } from '@/utils/gameSource'
 import type {
     AddCustomGameInput,
     Game,
@@ -197,11 +198,35 @@ function normalizeGame(game: Game, fallbackSource: string): LibraryGame {
     }
 }
 
+interface GameStatistics {
+    play_time_seconds: number
+    lastPlayed: number | null
+}
+
+function applyStatistics(game: LibraryGame, stats?: GameStatistics): LibraryGame {
+    if (!resolveGameSource(game.source).isStormManaged || !stats) return game
+    return { ...game, playTime: Math.floor(stats.play_time_seconds / 60), lastPlayed: stats.lastPlayed ?? undefined }
+}
+
+async function readGameStatistics(): Promise<Record<string, GameStatistics>> {
+    try {
+        return await invoke<Record<string, GameStatistics>>('get_game_statistics')
+    } catch (err) {
+        console.error('Не удалось загрузить статистику игр:', err)
+        return {}
+    }
+}
+
+async function refreshGameStatistics(gameId: string) {
+    const stats = await readGameStatistics()
+    games.value = games.value.map(game => game.id === gameId ? applyStatistics(game, stats[gameId]) : game)
+}
+
 function compareGames(a: LibraryGame, b: LibraryGame, sortBy: SortBy): number {
     if (sortBy === 'added') {
         return (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title)
     }
-    // 'title' и временный фолбэк для 'playtime' до появления поля времени в игре
+    if (sortBy === 'playtime') return (b.playTime ?? 0) - (a.playTime ?? 0) || a.title.localeCompare(b.title)
     return a.title.localeCompare(b.title)
 }
 
@@ -270,7 +295,15 @@ const groupedGames = computed<LibraryGamesGroups>(() =>
     groupLibraryGames(filteredGames.value, activeTab.value, filterSettings.value.grouping)
 )
 
+let statisticsListenerStarted = false
+
 export function useGames() {
+    if (!statisticsListenerStarted) {
+        statisticsListenerStarted = true
+        void listen<{ gameId: string }>('game-exited', event => {
+            void refreshGameStatistics(event.payload.gameId)
+        }).catch(() => { statisticsListenerStarted = false })
+    }
     const toggleFavorite = (gameId: string) => {
         if (!gameId) return
         const next = new Set(favoriteIds.value)
@@ -368,8 +401,10 @@ export function useGames() {
                     error.value = 'Не удалось загрузить библиотеки игр'
                 }
 
-                games.value = merged
-                return merged
+                const statistics = await readGameStatistics()
+                const withStatistics = merged.map(game => applyStatistics(game, statistics[game.id]))
+                games.value = withStatistics
+                return withStatistics
             } catch (err) {
                 const message = err instanceof Error ? err.message : String(err)
                 error.value = message
@@ -633,6 +668,7 @@ export function useGames() {
         error,
         installingGameIds,
         fetchGames,
+        refreshGameStatistics,
         addCustomGame,
         deleteGame,
         updateGameSettings,

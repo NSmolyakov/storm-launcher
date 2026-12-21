@@ -231,6 +231,7 @@ pub async fn get_steam_games() -> Result<Vec<Game>, String> {
                     external_id: Some(app_id),
                     size,
                     last_played,
+                    play_time_seconds: None,
                     platform: None,
                     compatibility_layer: None,
                     launch_args: None,

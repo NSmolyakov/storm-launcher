@@ -124,6 +124,7 @@ pub async fn get_library_games() -> Result<Vec<Game>, String> {
                                     external_id: None,
                                     size: None,
                                     last_played: None,
+                                    play_time_seconds: None,
                                     platform: None,
                                     compatibility_layer: None,
                                     launch_args: None,
@@ -253,4 +254,61 @@ pub async fn allow_asset_files(app: AppHandle, paths: Vec<String>) -> Result<(),
         }
     }
     Ok(())
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GameStatistics {
+    #[serde(rename = "play_time_seconds")]
+    pub play_time_seconds: u64,
+    pub last_played: Option<u64>,
+}
+
+static STATISTICS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn statistics_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("game-statistics.json"))
+}
+
+fn read_statistics(path: &Path) -> Result<std::collections::HashMap<String, GameStatistics>, String> {
+    match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Default::default()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn get_game_statistics(app: AppHandle) -> Result<std::collections::HashMap<String, GameStatistics>, String> {
+    let _guard = STATISTICS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    read_statistics(&statistics_path(&app)?)
+}
+
+pub fn update_statistics(app: &AppHandle, id: &str, update: impl FnOnce(&mut GameStatistics)) -> Result<(), String> {
+    let _guard = STATISTICS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let path = statistics_path(app)?;
+    let mut stats = read_statistics(&path)?;
+    update(stats.entry(id.to_string()).or_default());
+    fs::create_dir_all(path.parent().ok_or("Missing statistics directory")?).map_err(|e| e.to_string())?;
+    let temp = path.with_extension("tmp");
+    fs::write(&temp, serde_json::to_vec(&stats).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    fs::rename(temp, path).map_err(|e| e.to_string())
+}
+
+impl GameStatistics {
+    pub fn add_session(&mut self, seconds: u64) {
+        self.play_time_seconds = self.play_time_seconds.saturating_add(seconds);
+    }
+}
+
+#[cfg(test)]
+mod statistics_tests {
+    use super::*;
+    #[test]
+    fn accumulates_sessions() {
+        let mut stats = GameStatistics::default();
+        stats.add_session(65);
+        stats.add_session(35);
+        assert_eq!(stats.play_time_seconds, 100);
+    }
 }

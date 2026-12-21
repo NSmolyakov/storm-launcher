@@ -23,6 +23,7 @@ pub fn run() {
             compatibility::resume_download,
             compatibility::cancel_download,
             local::get_library_games,
+            local::get_game_statistics,
             local::pick_game_file,
             local::pick_cover_image,
             local::find_local_cover,
