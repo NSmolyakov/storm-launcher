@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 import BaseSearchField from '@/components/ui/BaseSearchField.vue'
 import BaseSegments from '@/components/ui/BaseSegments.vue'
+import DeleteCompatibilityLayerModal from '@/components/overlays/DeleteCompatibilityLayerModal.vue'
 import CompatibilityLayerCard from '@/components/settings/CompatibilityLayerCard.vue'
 import CompatibilityLayerDownloader from '@/components/settings/CompatibilityLayerDownloader.vue'
 import { useDownloads } from '@/composables/useDownloads'
@@ -39,6 +40,8 @@ const isLoadingRemote = ref(false)
 const remoteError = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const removingIds = ref<Set<string>>(new Set())
+const layerToDelete = ref<CompatibilityLayer | null>(null)
+const isDeletingLayer = computed(() => !!layerToDelete.value && removingIds.value.has(layerToDelete.value.id))
 
 const compatibilityItems = ref<CompatibilityLayer[]>([])
 const remoteItems = ref<RemoteCompatibilityLayer[]>([])
@@ -218,6 +221,25 @@ const handleDownloadRelease = (release: RemoteCompatibilityLayer) => {
   })
 }
 
+const requestRemoveLayer = (layer: CompatibilityLayer) => {
+  if (!layer.removable || removingIds.value.has(layer.id)) return
+  if (layer.source !== 'storm') {
+    void handleRemoveLayer(layer)
+    return
+  }
+  layerToDelete.value = layer
+}
+
+const closeRemoveLayer = () => {
+  if (!isDeletingLayer.value) layerToDelete.value = null
+}
+
+const confirmRemoveLayer = async () => {
+  if (!layerToDelete.value || isDeletingLayer.value) return
+  await handleRemoveLayer(layerToDelete.value)
+  layerToDelete.value = null
+}
+
 const handleRemoveLayer = async (layer: CompatibilityLayer) => {
   if (!layer.removable || removingIds.value.has(layer.id)) return
   actionError.value = null
@@ -302,6 +324,14 @@ onMounted(() => {
       </span>
     </div>
 
+    <DeleteCompatibilityLayerModal
+      :is-open="!!layerToDelete"
+      :layer-name="layerToDelete?.name ?? ''"
+      :deleting="isDeletingLayer"
+      @close="closeRemoveLayer"
+      @confirm="confirmRemoveLayer"
+    />
+
     <!-- Единый список карточек -->
     <div class="compatibility-list">
       <CompatibilityLayerCard
@@ -312,7 +342,7 @@ onMounted(() => {
         :selected="item.id === effectiveDefaultId"
         :removing="removingIds.has(item.id)"
         @select="handleSelectDefault"
-        @remove="handleRemoveLayer"
+        @remove="requestRemoveLayer"
       />
 
       <CompatibilityLayerDownloader

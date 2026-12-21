@@ -201,15 +201,6 @@ const getIconUrl = (name: string) => {
   object-fit: contain;
 }
 
-.variant-primary .btn-icon img {
-  filter: brightness(0) invert(1);
-}
-
-.variant-secondary .btn-icon img,
-.variant-ghost .btn-icon img {
-  filter: brightness(0) saturate(100%) invert(91%) sepia(10%) saturate(336%) hue-rotate(344deg) brightness(96%) contrast(91%);
-}
-
 .variant-secondary:disabled .btn-icon img,
 .variant-secondary.is-disabled .btn-icon img,
 .variant-ghost:disabled .btn-icon img,
