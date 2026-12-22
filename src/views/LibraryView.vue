@@ -124,18 +124,21 @@ onMounted(() => {
     <BaseDropZone v-else-if="games.length === 0" @drop-file="handleFileDrop">
       <div class="empty-state-content">
         <img src="@/assets/icons/stylized/Computer-Stylized.svg" class="empty-icon" alt="Empty Library" />
-        <p class="empty-subtitle text-body-medium">Давай в неё что-нибудь добавим</p>
-
+       <div class="empty-state-text">
+         <h3>Библиотека пуста</h3>
+         <p class="empty-subtitle text-body-medium">Давай в неё что-нибудь добавим</p>
+       </div>
         <BaseButton
             variant="primary"
             size="lg"
             icon-name="Plus"
+            block
             @click="openAddGameModal"
         >
           Добавить игру
         </BaseButton>
 
-        <p class="text-caption">Или просто перенесите файл в эту область</p>
+        <p class="text-caption">Или просто перенеси файл-установщик в эту область</p>
       </div>
     </BaseDropZone>
 
@@ -205,12 +208,19 @@ onMounted(() => {
 }
 
 .empty-state-content {
+  max-width: 320px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   color: var(--color-text-default);
-  gap: 20px;
+  gap: 24px;
+}
+
+.empty-state-text{
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .empty-icon {
