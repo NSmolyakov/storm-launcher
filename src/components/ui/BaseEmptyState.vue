@@ -55,8 +55,8 @@ withDefaults(
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
+  width: 92px;
+  height: 92px;
   color: var(--color-text-default);
 }
 

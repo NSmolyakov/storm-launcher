@@ -1,6 +1,6 @@
 [package]
 name = "storm-launcher"
-version = "0.0.1"
+version = "0.1.0"
 description = "Storm Launcher"
 authors = ["NSmolyakov"]
 edition = "2024"
