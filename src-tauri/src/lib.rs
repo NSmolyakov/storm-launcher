@@ -12,6 +12,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(compatibility::DownloadManagerState::default())
         .manage(launcher::RunningGamesState::default())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             autostart::get_autostart_enabled,
             autostart::set_autostart_enabled,

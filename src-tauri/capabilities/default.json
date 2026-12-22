@@ -17,6 +17,7 @@
     "core:tray:default",
     "core:window:default",
     "core:menu:default",
-    "core:image:default"
+    "core:image:default",
+    "opener:default"
   ]
 }
