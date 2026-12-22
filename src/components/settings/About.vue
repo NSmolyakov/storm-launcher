@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import logoSrc from '@/assets/logos/storm-launcher.svg'
+import { openUrl } from '@tauri-apps/plugin-opener';
 
-const appVersion = ref('Version: 0.1-pre-alpha')
+async function openExternal(url: string) {
+  await openUrl(url);
+}
+
+const appVersion = ref('Version: 0.1-alpha')
 </script>
 
 <template>
@@ -29,8 +34,13 @@ const appVersion = ref('Version: 0.1-pre-alpha')
       </p>
 
       <!-- Ссылка на GitHub -->
-      <a href="https://github.com" target="_blank" class="github-link">
-          <img src="@/assets/logos/GitHub.svg" alt="GitHub" />
+      <a
+          href="https://github.com/NSmolyakov/storm-launcher"
+          class="github-link"
+          rel="noopener noreferrer"
+          @click.prevent="openExternal('https://github.com/NSmolyakov/storm-launcher')"
+      >
+        <img src="@/assets/logos/GitHub.svg" alt="GitHub" />
       </a>
     </div>
   </div>

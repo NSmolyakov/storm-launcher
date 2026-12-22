@@ -57,7 +57,7 @@ const emit = defineEmits<{
         Добавить игру
       </BaseButton>
       <div class="app-version">
-        Version: 0.1-pre-alpha
+        Version: 0.1-alpha
       </div>
     </div>
   </aside>
