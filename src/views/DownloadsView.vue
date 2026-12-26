@@ -4,7 +4,6 @@ import BaseEmptyState from '@/components/ui/BaseEmptyState.vue'
 import DownloadCard from '@/components/ui/DownloadCard.vue'
 import { useDownloads } from '@/composables/useDownloads'
 import basketIcon from '@/assets/icons/stylized/Basket-Stylized.svg'
-import downloadIcon from '@/assets/icons/stylized/Download-Stylized.svg'
 import pauseIcon from '@/assets/icons/stylized/Pause-Stylized.svg'
 import playIcon from '@/assets/icons/stylized/Play-Stylized.svg'
 
@@ -30,8 +29,8 @@ const hasPendingDownloads = computed(
       v-if="totalDownloadsCount === 0"
       title="Нет активных загрузок"
     >
-      <template #icon>
-        <img :src="downloadIcon" alt="" />
+      <template #illustration>
+        <img src="@/assets/illustrations/Download.svg" alt="Download" />
       </template>
     </BaseEmptyState>
 

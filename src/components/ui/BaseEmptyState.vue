@@ -13,8 +13,8 @@ withDefaults(
 
 <template>
   <div class="base-empty-state">
-    <div v-if="$slots.icon" class="base-empty-state__icon">
-      <slot name="icon" />
+    <div v-if="$slots.illustration" class="base-empty-state__illustration">
+      <slot name="illustration" />
     </div>
 
     <div
@@ -46,17 +46,17 @@ withDefaults(
   text-align: center;
   width: 100%;
   min-height: 0;
-  padding: 32px 24px;
+  padding: 24px 0;
   gap: 24px;
   user-select: none;
 }
 
-.base-empty-state__icon {
+.base-empty-state__illustration {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 92px;
-  height: 92px;
+  width: 232px;
+  height: 174px;
   color: var(--color-text-default);
 }
 
@@ -72,8 +72,8 @@ withDefaults(
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  max-width: 360px;
+  gap: 12px;
+  width: 360px;
 }
 
 .base-empty-state__title {
@@ -81,6 +81,7 @@ withDefaults(
   line-height: var(--line-height-h3);
   font-weight: 400;
   color: var(--color-text-default);
+  width: 100%;
 }
 
 .base-empty-state__description {
@@ -89,9 +90,11 @@ withDefaults(
   font-weight: 400;
   color: var(--color-text-secondary);
   white-space: pre-line;
+  width: 100%;
 }
 
 .base-empty-state__action {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
